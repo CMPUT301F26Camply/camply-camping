@@ -73,13 +73,13 @@ import com.example.camply.reservations.service.BookingService
 import com.example.camply.reservations.view.ActiveReservationsView
 import com.example.camply.reservations.view.OwnerReservationsView
 import com.example.camply.reservations.view.ReservationBookingView
-import com.example.camply.review.controller.CampsiteFeedbackController
-import com.example.camply.review.model.CampsiteFeedbackModel
-import com.example.camply.review.repository.FirestoreFeedbackRepository
-import com.example.camply.review.view.CampsiteFeedbackView
-import com.example.camply.settings.controller.SettingsController
-import com.example.camply.settings.model.SettingsModel
-import com.example.camply.settings.view.SettingsView
+import com.example.camply.review.controller.CampsiteFeedbackController // ▶ NEW
+import com.example.camply.review.model.CampsiteFeedbackModel // ▶ NEW
+import com.example.camply.review.repository.FirestoreFeedbackRepository // ▶ NEW
+import com.example.camply.review.view.CampsiteFeedbackView // ▶ NEW
+import com.example.camply.settings.controller.SettingsController // ▶ NEW
+import com.example.camply.settings.model.SettingsModel // ▶ NEW
+import com.example.camply.settings.view.SettingsView // ▶ NEW
 import com.example.camply.shared.navigation.controller.NavigationController
 import com.example.camply.shared.navigation.model.NavigationModel
 import com.example.camply.shared.navigation.model.Screen
@@ -93,7 +93,6 @@ import com.example.camply.user.model.AdminModel
 import com.example.camply.user.model.UserModel
 import com.example.camply.campsite.view.CampsiteFormView
 import com.example.camply.user.model.AdminUser
-import com.example.camply.user.model.User
 import com.example.camply.user.repository.UserRepository
 import com.example.camply.user.view.CampsiteListView
 import com.example.camply.user.view.UserProfileView
@@ -325,7 +324,7 @@ fun CamplyApp() {
     }
     val notificationsView = remember { NotificationsView(notificationsModel, notificationsController) }
 
-    //  ratings/reviews repository (US 01.13.01, 01.13.02) and the entrant settings screen (US 01.11.01)
+    // ▶ NEW: ratings/reviews repository (US 01.13.01, 01.13.02) and the entrant settings screen (US 01.11.01)
     val feedbackRepository = remember { FirestoreFeedbackRepository() }
     val settingsModel = remember { SettingsModel() }
     val settingsView = remember { SettingsView(settingsModel, SettingsController(settingsModel)) }
@@ -458,7 +457,7 @@ fun CamplyApp() {
                                                 }
                                                 lotteryView.Display()
 
-                                                // ratings and reviews (US 01.13.01, 01.13.02)
+                                                // ▶ NEW: ratings and reviews (US 01.13.01, 01.13.02)
                                                 val feedbackModel = remember(campsite.id, currentUser.getUid()) {
                                                     CampsiteFeedbackModel()
                                                 }
@@ -468,7 +467,7 @@ fun CamplyApp() {
                                                         CampsiteFeedbackController(
                                                             feedbackModel,
                                                             feedbackRepository,
-                                                            // update the details header's average after a rating
+                                                            // ▶ NEW: update the details header's average after a rating
                                                             onRatingSaved = { campsiteDetailController.refreshCampsite(campsite.id) }
                                                         )
                                                     )
@@ -743,7 +742,7 @@ fun CamplyApp() {
                                 }
                             }
 
-                            // only entrants get the Settings entry point (US 01.11.01)
+                            // ▶ NEW: only entrants get the Settings entry point (US 01.11.01)
                             Screen.PROFILE -> userProfileView.Display(
                                 currentUser,
                                 userController,
@@ -753,7 +752,6 @@ fun CamplyApp() {
                                     null
                                 }
                             )
-
 
                             Screen.SETTINGS -> settingsView.Display(
                                 onBack = { navigationController.navigateTo(Screen.PROFILE) },
