@@ -112,6 +112,10 @@ import com.example.camply.lottery.model.UpdateLotteryModel
 import com.example.camply.lottery.view.UpdateLotteryView
 import com.example.camply.user.controller.AdminImageBrowseController
 import com.example.camply.user.controller.AdminImageRemovalController
+import com.example.camply.review.controller.AdminReviewController
+import com.example.camply.review.model.AdminReviewModel
+import com.example.camply.review.repository.FirestoreAdminReviewRepository
+import com.example.camply.review.view.AdminReviewsView
 import com.example.camply.user.repository.FirestoreAdminImageRepository
 import com.example.camply.user.model.AdminImageBrowseModel
 import com.example.camply.user.view.AdminImageBrowseView
@@ -286,6 +290,15 @@ fun CamplyApp() {
     // Admin image removal (US 03.03.01)
     val adminImageRemovalController = remember {
         AdminImageRemovalController(FirestoreAdminImageRepository())
+    }
+
+    // Admin review removal (US 03.10.01)
+    val adminReviewModel = remember { AdminReviewModel() }
+    val adminReviewsView = remember {
+        AdminReviewsView(
+            adminReviewModel,
+            AdminReviewController(adminReviewModel, FirestoreAdminReviewRepository())
+        )
     }
 
     // Shared notifications
@@ -743,7 +756,8 @@ fun CamplyApp() {
                                             campsiteRepository.getCampsitePhoto(campsiteId, photoId)
                                         },
                                         onRemoveCampsitePhoto = adminImageRemovalController::removeCampsitePhoto,
-                                        onRemoveProfileImage = adminImageRemovalController::removeProfileImage
+                                        onRemoveProfileImage = adminImageRemovalController::removeProfileImage,
+                                        reviewsView = adminReviewsView
                                     )
                                 }
                             }
