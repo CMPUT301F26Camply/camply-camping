@@ -26,6 +26,7 @@ import com.example.camply.shared.view.CardLabel
 import com.example.camply.shared.view.CenteredMessage
 import com.example.camply.shared.view.DangerButton
 import com.example.camply.shared.view.OrangeCard
+import com.google.firebase.Timestamp
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -99,7 +100,7 @@ class AdminReviewsView(
             )
             review.createdAt?.let {
                 Text(
-                    SimpleDateFormat("MMM d, yyyy", Locale.getDefault()).format(it.toDate()),
+                    formatDate(it),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -155,6 +156,9 @@ class AdminReviewsView(
             }
         )
     }
+
+    private fun formatDate(timestamp: Timestamp): String =
+        SimpleDateFormat("MMM d, yyyy", Locale.getDefault()).format(timestamp.toDate())
 
     private fun preview(text: String): String =
         if (text.length <= PREVIEW_LENGTH) text else text.take(PREVIEW_LENGTH).trimEnd() + "…"
