@@ -24,7 +24,7 @@ interface CampsiteRepository {
     /**
      * US 02.01.01 - 02.01.03: Creates or updates a campsite and its photos.
      *
-     * The campsite contains the final ordered image IDs. Only new or replacement
+     * The campsite contains the final ordered image IDs. Only  or replacement
      * photos need to be uploaded. Existing unchanged photos are preserved.
      *
      * @param campsite campsite to create or update

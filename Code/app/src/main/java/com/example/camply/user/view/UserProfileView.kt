@@ -54,7 +54,7 @@ import com.example.camply.shared.view.CamplyScreen
 import com.example.camply.shared.view.ErrorMessage
 import com.example.camply.shared.view.OrangeCard
 import com.example.camply.shared.view.PrimaryButton
-import com.example.camply.shared.view.SecondaryButton // ▶ NEW
+import com.example.camply.shared.view.SecondaryButton
 import com.example.camply.shared.view.camplyTextFieldColors
 import com.example.camply.user.controller.UserController
 import com.example.camply.user.model.User
@@ -85,7 +85,7 @@ class UserProfileView {
     fun Display(
         user: User,
         userController: UserController,
-        onOpenSettings: (() -> Unit)? = null // ▶ NEW
+        onOpenSettings: (() -> Unit)? = null
     ) {
         val profile = user.getProfile()
 
@@ -397,7 +397,6 @@ class UserProfileView {
                     enabled = !isSavingProfile
                 )
 
-                // ▶ NEW
                 if (onOpenSettings != null) {
                     Spacer(Modifier.height(8.dp))
                     SecondaryButton("Settings & policies", onOpenSettings)
