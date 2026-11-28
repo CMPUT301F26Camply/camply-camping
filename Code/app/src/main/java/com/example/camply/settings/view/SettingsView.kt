@@ -24,7 +24,8 @@ import com.example.camply.shared.view.PrimaryButton
 import com.example.camply.shared.view.SecondaryButton
 
 // SettingsView.kt - Settings screen with the "View policy and guidelines" button and the policy
-// page (US 01.11.01). Notification preferences (US 01.10.01) will be added as another card.
+// page (US 01.11.01). Other cards, such as the notification preference (US 01.10.01), plug in
+// through the extraContent slot of Display, so this file does not depend on them.
 // Outstanding issues: none.
 
 /**
@@ -40,20 +41,21 @@ class SettingsView(
 
     /**
      * @param onBack Called when the entrant leaves Settings from its main page.
+     * @param extraContent Additional cards shown on the main page, such as the notification preference.
      */
     @Composable
-    fun Display(onBack: () -> Unit) {
+    fun Display(onBack: () -> Unit, extraContent: @Composable () -> Unit = {}) {
         // Leaving the screen should always reopen on the options, not the policy.
         DisposableEffect(Unit) { onDispose { controller.onPolicyBack() } }
         BackHandler { if (model.isPolicyVisible) controller.onPolicyBack() else onBack() }
 
         CamplyScreen(title = if (model.isPolicyVisible) "App policy" else "Settings") {
-            if (model.isPolicyVisible) PolicyContent() else SettingsOptions(onBack)
+            if (model.isPolicyVisible) PolicyContent() else SettingsOptions(onBack, extraContent)
         }
     }
 
     @Composable
-    private fun SettingsOptions(onBack: () -> Unit) {
+    private fun SettingsOptions(onBack: () -> Unit, extraContent: @Composable () -> Unit) {
         OrangeCard {
             CardLabel("Policies")
             Spacer(Modifier.height(6.dp))
@@ -65,6 +67,8 @@ class SettingsView(
             Spacer(Modifier.height(12.dp))
             PrimaryButton("View policy and guidelines", controller::onViewPolicyClicked)
         }
+        Spacer(Modifier.height(12.dp))
+        extraContent()
         Spacer(Modifier.height(12.dp))
         SecondaryButton("Back", onBack)
     }

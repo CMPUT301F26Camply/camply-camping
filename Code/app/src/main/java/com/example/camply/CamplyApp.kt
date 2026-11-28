@@ -115,6 +115,13 @@ import com.example.camply.user.controller.AdminImageRemovalController
 import com.example.camply.user.repository.FirestoreAdminImageRepository
 import com.example.camply.user.model.AdminImageBrowseModel
 import com.example.camply.user.view.AdminImageBrowseView
+import com.example.camply.lottery.controller.SharedLotteryController
+import com.example.camply.lottery.model.SharedLotteryModel
+import com.example.camply.lottery.view.SharedLotteryView
+import com.example.camply.notification.controller.NotificationPreferenceController
+import com.example.camply.notification.model.NotificationPreferenceModel
+import com.example.camply.notification.repository.FirestoreNotificationPreferenceRepository
+import com.example.camply.notification.view.NotificationPreferenceView
 
 /**
  * Displays the Camply application and manages its startup screens
@@ -169,6 +176,14 @@ fun CamplyApp() {
     }
     val updateLotteryView = remember { UpdateLotteryView(updateLotteryModel, updateLotteryController) }
     var ownerEditingLottery by remember { mutableStateOf(false) }
+
+    // Shared lotteries that other owners can add their campsites to (US 02.04.08)
+    val sharedLotteryModel = remember { SharedLotteryModel() }
+    val sharedLotteryController = remember {
+        SharedLotteryController(sharedLotteryModel, lotteryRepository, campsiteRepository)
+    }
+    val sharedLotteryView = remember { SharedLotteryView(sharedLotteryModel, sharedLotteryController) }
+    var ownerShowSharedLotteries by remember { mutableStateOf(false) }
 
     // ID of the campsite currently open from the browse screen (null = show the list).
     var selectedCampsiteId by remember { mutableStateOf<String?>(null) }
@@ -288,6 +303,15 @@ fun CamplyApp() {
         AdminImageRemovalController(FirestoreAdminImageRepository())
     }
 
+    // Entrant's device notification preference (US 01.10.01), read by the notifications controller
+    val notificationPreferenceModel = remember { NotificationPreferenceModel() }
+    val notificationPreferenceController = remember {
+        NotificationPreferenceController(notificationPreferenceModel, FirestoreNotificationPreferenceRepository())
+    }
+    val notificationPreferenceView = remember {
+        NotificationPreferenceView(notificationPreferenceModel, notificationPreferenceController)
+    }
+
     // Shared notifications
     val notificationsModel = remember { NotificationsModel() }
     val notificationsController = remember {
@@ -295,7 +319,8 @@ fun CamplyApp() {
             notificationsModel,
             FirestoreNotificationRepository(),
             FirestoreRecipientNameRepository(),
-            FirestoreNotificationLogRepository()
+            FirestoreNotificationLogRepository(),
+            notificationPreferenceModel
         )
     }
     val notificationsView = remember { NotificationsView(notificationsModel, notificationsController) }
@@ -357,39 +382,47 @@ fun CamplyApp() {
 
         "ready" -> {
             val currentUser = userModel.getCurrentUser()
+            // The role being acted as (US 03.11.01). An admin may also act as an entrant or owner.
+            val activeRole = userModel.getActiveRole().orEmpty()
             android.util.Log.d("Camply", "startup=${userModel.getStartupState()} user=$currentUser role=${currentUser?.getRole()} isOwner=${currentUser is CampsiteOwnerUser}")
-            val owner = currentUser as? CampsiteOwnerUser
+            val owner = if (activeRole == "owner") currentUser?.asCampsiteOwner() else null
             val scope = rememberCoroutineScope()
             val ownerController = remember(owner) {
                 owner?.let { OwnerController(it, campsiteRepository) }
             }
 
-            LaunchedEffect(ownerController) {
-                if (ownerController != null) {
-                    navigationModel.navigateTo(Screen.CAMPSITE_LIST)
-                    ownerController.loadCampsite()
-                }
-            }
-            LaunchedEffect(currentUser) {
-                if (currentUser is AdminUser) {
-                    navigationModel.navigateTo(Screen.PANEL)
-                    adminController.loadOwners()
-                    adminController.loadCampsiteCounts()
-                    adminProfileController.loadProfiles()
+            // The role being acted as decides the home screen, so an admin who also holds the
+            // entrant or owner role lands on the right screen after switching roles.
+            LaunchedEffect(activeRole, ownerController) {
+                when (activeRole) {
+                    "owner" -> {
+                        navigationModel.navigateTo(Screen.CAMPSITE_LIST)
+                        ownerController?.loadCampsite()
+                    }
+                    "admin" -> {
+                        navigationModel.navigateTo(Screen.PANEL)
+                        adminController.loadOwners()
+                        adminController.loadCampsiteCounts()
+                        adminProfileController.loadProfiles()
+                    }
+                    else -> navigationModel.navigateTo(Screen.BROWSE)
                 }
             }
             if (currentUser != null)
             {
-                DisposableEffect(currentUser.getUid(), currentUser.getRole()) {
-                    notificationsController.startObserving(currentUser.getUid(), currentUser.getRole())
+                DisposableEffect(currentUser.getUid(), activeRole) {
+                    notificationsController.startObserving(currentUser.getUid(), activeRole)
                     onDispose { notificationsController.stopObserving() }
+                }
+                LaunchedEffect(currentUser.getUid()) {
+                    notificationPreferenceController.loadPreference(currentUser.getUid())
                 }
                 notificationsView.DeviceNotifications(currentUser.getUid())
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
                     bottomBar = {
                         if (navigationModel.getShowNavBar()) {
-                            bottomNavBar.Display(currentUser.getRole(), notificationsModel.hasUnread)
+                            bottomNavBar.Display(activeRole, notificationsModel.hasUnread)
                         }
                     }
                 ) { innerPadding ->
@@ -416,7 +449,7 @@ fun CamplyApp() {
                                         campsiteId = openId,
                                         onBack = { selectedCampsiteId = null },
                                         extraContent = { campsite ->
-                                            if (currentUser.getRole() == "entrant") {
+                                            if (activeRole == "entrant") {
                                                 val lotteryModel = remember(campsite.id, currentUser.getUid()) {
                                                     CampsiteLotteryModel(waitingListRepository, campsite.id, currentUser.getUid())
                                                 }
@@ -542,6 +575,12 @@ fun CamplyApp() {
                                                 ownerId = currentUser.getUid(),
                                                 onDone = { ownerEditingLottery = false }
                                             )
+                                        } else if (ownerShowSharedLotteries) {
+                                            BackHandler { ownerShowSharedLotteries = false }
+                                            sharedLotteryView.Display(
+                                                ownerId = currentUser.getUid(),
+                                                onBack = { ownerShowSharedLotteries = false }
+                                            )
                                         } else {
                                             BackHandler { ownerShowLottery = false }
                                             updateLotteryView.Display(
@@ -550,10 +589,11 @@ fun CamplyApp() {
                                                     lotteryCreateController.resetForm()
                                                     ownerEditingLottery = true
                                                 },
-                                                onBack = { ownerShowLottery = false }
+                                                onBack = { ownerShowLottery = false },
+                                                onOpenSharedLotteries = { ownerShowSharedLotteries = true }
                                             )
                                         }
-                                        } else if (ownerShowForm) {
+                                    } else if (ownerShowForm) {
                                         BackHandler(enabled = !ownerSaving) {
                                             ownerController.removeErrorsFromList()
                                             ownerShowForm = false
@@ -707,7 +747,7 @@ fun CamplyApp() {
                             Screen.PROFILE -> userProfileView.Display(
                                 currentUser,
                                 userController,
-                                onOpenSettings = if (currentUser.getRole() == "entrant") {
+                                onOpenSettings = if (activeRole == "entrant") {
                                     ({ navigationController.navigateTo(Screen.SETTINGS) })
                                 } else {
                                     null
@@ -716,7 +756,8 @@ fun CamplyApp() {
 
                             // ▶ NEW
                             Screen.SETTINGS -> settingsView.Display(
-                                onBack = { navigationController.navigateTo(Screen.PROFILE) }
+                                onBack = { navigationController.navigateTo(Screen.PROFILE) },
+                                extraContent = { notificationPreferenceView.Display(currentUser.getUid()) }
                             )
 
                             Screen.WAIT_LIST -> ownerWaitlistView.Display(currentUser.getUid())
@@ -749,7 +790,7 @@ fun CamplyApp() {
                             }
 
                             Screen.INBOX -> {
-                                val role = when (currentUser.getRole()) {
+                                val role = when (activeRole) {
                                     "owner" -> ConversationRole.OWNER
                                     "entrant" -> ConversationRole.ENTRANT
                                     else -> null
@@ -765,7 +806,7 @@ fun CamplyApp() {
                             }
 
                             Screen.NOTIFICATIONS -> notificationsView.Display(
-                                currentUser.getUid(), currentUser.getRole(), manageObservation = false
+                                currentUser.getUid(), activeRole, manageObservation = false
                             )
 
                             else -> Text("Screen still needs to be implemented...")

@@ -1,5 +1,6 @@
 package com.example.camply.notification.controller
 
+import com.example.camply.notification.model.NotificationPreferenceModel
 import com.example.camply.notification.model.NotificationsModel
 import com.example.camply.notification.model.Notification
 import com.example.camply.notification.model.SentNotification
@@ -17,12 +18,15 @@ import kotlin.coroutines.cancellation.CancellationException
  * @param repository The repository used to observe notifications.
  * @param recipientNameRepository The repository used to retrieve recipient names.
  * @param logRepository The repository used to observe the admin's notification log, or null.
+ * @param preferences The entrant's notification preference. It decides whether device notifications
+ * are shown (US 01.10.01); it never affects what is stored or listed.
  */
 class NotificationsController(
     private val model: NotificationsModel,
     private val repository: NotificationRepository,
     private val recipientNameRepository: RecipientNameRepository,
-    private val logRepository: NotificationLogRepository? = null
+    private val logRepository: NotificationLogRepository? = null,
+    private val preferences: NotificationPreferenceModel = NotificationPreferenceModel()
 ) {
     private var stopListening: (() -> Unit)? = null
     private var stopPopupListening: (() -> Unit)? = null
@@ -103,6 +107,9 @@ class NotificationsController(
      * Separate from [startObserving], so it works for every role and keeps running while the
      * notifications screen is closed.
      *
+     * When the user has opted out of device notifications (US 01.10.01) nothing is shown, but the
+     * notification records are still stored and listed on the notifications screen.
+     *
      * @param userId The user's Firebase user ID.
      * @param show Shows a device notification with the given title and text.
      */
@@ -116,7 +123,9 @@ class NotificationsController(
             onUpdate = { records ->
                 val seen = seenIds
                 // The first update is the existing inbox, so it never pops up.
-                if (seen != null) {
+                // Opting out only hides the device pop-up. seenIds below is still updated, so turning
+                // notifications back on never shows old records.
+                if (seen != null && preferences.deviceNotificationsEnabled) {
                     records
                         .filter { it.id !in seen && !it.isRead }
                         // Ignores anything older than this session.

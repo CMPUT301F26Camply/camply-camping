@@ -1,4 +1,3 @@
-
 package com.example.camply.user.model
 
 import androidx.compose.runtime.getValue
@@ -52,6 +51,20 @@ class UserModel {
         private set
 
     private var profileImageLoaded = false // Prevents repeated Firestore reads after the image has been loaded
+
+    // US 03.11.01: roles of an admin profile that can also be an entrant and/or campsite owner
+
+    // Named selectedRole (not activeRole) so its generated getter doesn't clash with getActiveRole()
+    private var selectedRole by mutableStateOf<String?>(null) // Role being acted as, or null for the account's own role
+
+    var availableRoles by mutableStateOf<List<String>>(emptyList()) // Roles the current user can act as
+        private set
+
+    var isSavingRoles by mutableStateOf(false) // True while a role change is being saved to Firestore
+        private set
+
+    var roleError by mutableStateOf<String?>(null) // Error message from the most recent role change
+        private set
 
     /**
      * Gets the Firebase UID associated with the current user.
@@ -122,16 +135,12 @@ class UserModel {
 
                         // Create the user object based on their role
                         if (role == "entrant") {
-                            loadedUser = EntrantUser(uid, profile)
-                            currentStartupState = "ready"
+                            enter(EntrantUser(uid, profile))
                         } else if (role == "owner") {
-                            loadedUser = CampsiteOwnerUser(uid, profile)
-                            currentStartupState = "ready"
-                        }else if (role=="admin"){
-                            loadedUser= AdminUser(uid,profile)
-                            currentStartupState="ready"
-                        }
-                        else {
+                            enter(CampsiteOwnerUser(uid, profile))
+                        } else if (role == "admin") {
+                            enter(AdminUser(uid, profile, userRepository.readAdditionalRoles(document)))
+                        } else {
                             currentStartupState = "error"
                         }
 
@@ -242,8 +251,7 @@ class UserModel {
         userRepository.saveNewUserProfile(
             user,
             onSuccess = {
-                loadedUser = user
-                currentStartupState = "ready"
+                enter(user)
             },
             onFailure = {
                 currentStartupState = "error"
@@ -416,5 +424,72 @@ class UserModel {
     fun clearProfileImageStatus() {
         profileImageError = null
         profileImageMessage = null
+    }
+
+    /**
+     * Makes [user] the current user and starts them acting as their own role.
+     *
+     * @param user the user whose profile was loaded or just created
+     */
+    private fun enter(user: User) {
+        loadedUser = user
+        availableRoles = user.getAvailableRoles()
+        selectedRole = null
+        currentStartupState = "ready"
+    }
+
+    /**
+     * Gets the role the user is currently acting as (US 03.11.01).
+     *
+     * @return the role being acted as, or null if no profile has been loaded
+     */
+    fun getActiveRole(): String? = selectedRole ?: loadedUser?.getRole()
+
+    /**
+     * Switches the role the user is acting as.
+     *
+     * @param role one of the user's available roles
+     * @return true if the user acts as [role] now, false if the role is not available to them
+     */
+    fun switchRole(role: String): Boolean {
+        val user = loadedUser ?: return false
+        if (role !in user.getAvailableRoles()) return false
+
+        selectedRole = role
+        return true
+    }
+
+    /**
+     * Lets the current admin also act as an entrant or campsite owner, or stops them doing so.
+     *
+     * The change is saved first and applied to the admin only once Firestore confirms it. Admin
+     * access is never affected. If the role being acted as is removed, the admin role takes over.
+     *
+     * @param role the role to grant or remove
+     * @param enabled true to grant the role, false to remove it
+     */
+    fun setAdditionalRole(role: String, enabled: Boolean) {
+        val admin = loadedUser as? AdminUser ?: return
+        if (isSavingRoles || role !in AdminUser.GRANTABLE_ROLES) return
+
+        roleError = null
+        isSavingRoles = true
+
+        val updatedRoles = if (enabled) admin.getAdditionalRoles() + role else admin.getAdditionalRoles() - role
+
+        userRepository.updateAdditionalRoles(
+            admin.getUid(),
+            updatedRoles,
+            onSuccess = {
+                if (enabled) admin.grantRole(role) else admin.revokeRole(role)
+                availableRoles = admin.getAvailableRoles()
+                if (!enabled && selectedRole == role) selectedRole = admin.getRole()
+                isSavingRoles = false
+            },
+            onFailure = {
+                isSavingRoles = false
+                roleError = "Could not update your roles. Please try again."
+            }
+        )
     }
 }

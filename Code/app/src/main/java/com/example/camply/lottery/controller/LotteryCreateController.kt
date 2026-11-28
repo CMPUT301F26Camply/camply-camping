@@ -12,7 +12,7 @@ import com.example.camply.campsite.model.CampsiteRepository
  *
  * Loads the owner's campsites into the model, checks the typed fields,
  * and asks the repository to write the document.
- * US 02.04.01, US 02.04.02, US 02.04.03, US 02.04.04, US 02.04.05.
+ * US 02.04.01, US 02.04.02, US 02.04.03, US 02.04.04, US 02.04.05, US 02.04.08.
  *
  * @param model the form state the view is showing
  * @param lotteryRepository where the finished lottery is saved
@@ -53,6 +53,8 @@ class LotteryCreateController(
     fun onStayTo(text: String) = model.updateStayTo(text)
     /** @param text the typed winner count. Digits only. */
     fun onWinnerCount(text: String) = model.updateWinnerCount(text)
+    /** @param value whether other owners may add their campsites to this lottery. US 02.04.08. */
+    fun onSharedChanged(value: Boolean) = model.updateShared(value)
     /** Checks the form and saves one lottery for this owner.
      *
      * On bad input, stores an error on the model and does not write.
@@ -105,11 +107,13 @@ class LotteryCreateController(
             numberOfWinners = winners!!,
             lotteryStart = lotteryStart,
             lotteryEnd = lotteryEnd,
-            status = LotteryStatus.OPEN
+            status = LotteryStatus.OPEN,
+            shared = model.shared,
+            participantOwnerIds = listOf(ownerId)
         )
 
         try {
-            if (lotteryDatesExist(campsiteIds, lotteryStart, lotteryEnd)) {
+            if (lotteryDatesExist(lottery)) {
                 model.showError("Lottery for these dates already exists")
                 return
             }
@@ -142,25 +146,15 @@ class LotteryCreateController(
     }
 
     /**
-     * Checks whether an open lottery for one of these campsites
-     * already uses the exact same lottery dates.
+     * Checks whether an open lottery already lists one of this lottery's campsites for the same
+     * stay dates, using [Lottery.clashesWith].
      *
-     * @param campsiteIds the campsites selected on the form
-     * @param lotteryStart the typed lottery start, YYYY-MM-DD
-     * @param lotteryEnd the typed lottery end, YYYY-MM-DD
-     * @return true when a lottery with the same start and end already exists
+     * @param lottery the lottery about to be saved
+     * @return true when a duplicate listing exists
      */
-    private suspend fun lotteryDatesExist(
-        campsiteIds: List<String>,
-        lotteryStart: String,
-        lotteryEnd: String
-    ): Boolean =
-        lotteryRepository.getLotteries().any { existing ->
-            existing.status == LotteryStatus.OPEN &&
-                    existing.lotteryStart == lotteryStart &&
-                    existing.lotteryEnd == lotteryEnd &&
-                    existing.campsiteIds.any { it in campsiteIds }
-        }
+    private suspend fun lotteryDatesExist(lottery: Lottery): Boolean =
+        lotteryRepository.getLotteries().any { lottery.clashesWith(it) }
+
     fun resetForm() = model.reset()
 
 }

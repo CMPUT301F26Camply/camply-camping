@@ -10,7 +10,8 @@ import kotlinx.coroutines.tasks.await
  */
 interface OwnerWaitlistRepository {
     /**
-     * Retrieves the lotteries created by an owner.
+     * Retrieves the lotteries created by an owner, plus the shared lotteries that include one of
+     * the owner's campsites (US 02.04.08).
      *
      * @param ownerId The owner's Firebase user ID.
      * @return The owner's lotteries.
@@ -40,8 +41,11 @@ class FirestoreOwnerWaitlistRepository(
 
     override suspend fun getOwnerLotteries(ownerId: String): List<Lottery> {
         require(ownerId.isNotBlank()) { "Invalid owner ID." }
-        return lotteries.whereEqualTo("ownerId", ownerId).get().await()
+        val hosted = lotteries.whereEqualTo("ownerId", ownerId).get().await()
             .toObjects(Lottery::class.java)
+        val contributed = lotteries.whereArrayContains("participantOwnerIds", ownerId).get().await()
+            .toObjects(Lottery::class.java)
+        return (hosted + contributed).distinctBy { it.id }
     }
 
     override suspend fun getEntrants(lotteryId: String): List<WaitlistEntrant> {

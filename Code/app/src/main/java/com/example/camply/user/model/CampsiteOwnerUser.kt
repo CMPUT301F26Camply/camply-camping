@@ -27,6 +27,13 @@ class CampsiteOwnerUser(
     override fun getRole(): String {
         return "owner"
     }
+
+    /**
+     * A campsite owner is its own owner persona.
+     *
+     * @return this user
+     */
+    override fun asCampsiteOwner(): CampsiteOwnerUser = this
     private val _campsites = mutableListOf<Campsite>()
 
     val campsites: List<Campsite>

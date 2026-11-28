@@ -1,6 +1,8 @@
 package com.example.camply.lottery.repository
 
 import com.example.camply.lottery.model.Lottery
+import com.example.camply.lottery.model.LotteryStatus
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.tasks.await
 
@@ -52,6 +54,25 @@ interface LotteryRepository {
      * @param lottery The lottery with its edited values. Its id must already exist.
      */
     suspend fun updateLottery(lottery: Lottery) {}
+
+    /**
+     * Retrieves the open lotteries that other owners may add their campsites to (US 02.04.08).
+     *
+     * @return The open shared lotteries
+     */
+    suspend fun getSharedLotteries(): List<Lottery> = emptyList()
+
+    /**
+     * Adds an owner's campsite to a shared lottery (US 02.04.08).
+     *
+     * The campsite stays registered to its own owner. Only an owner adds their own campsites,
+     * so no owner can put another owner's campsite into a lottery.
+     *
+     * @param lotteryId The shared lottery's document ID
+     * @param ownerId The Firebase user ID of the owner who contributes the campsite
+     * @param campsiteId The ID of the campsite to add
+     */
+    suspend fun addCampsite(lotteryId: String, ownerId: String, campsiteId: String) {}
 }
 
 /**
@@ -60,7 +81,7 @@ interface LotteryRepository {
  * @param db The Firestore database instance used to retrieve lotteries
  */
 class FirestoreLotteryRepository(
-    db: FirebaseFirestore = FirebaseFirestore.getInstance()
+    private val db: FirebaseFirestore = FirebaseFirestore.getInstance()
 ) : LotteryRepository {
     private val lotteries = db.collection("lotteries")
 
@@ -114,5 +135,34 @@ class FirestoreLotteryRepository(
                 "numberOfWinners" to lottery.numberOfWinners
             )
         ).await()
+    }
+
+    /** A single-field query avoids a composite index, so the open status is filtered here. */
+    override suspend fun getSharedLotteries(): List<Lottery> =
+        lotteries.whereEqualTo("shared", true).get().await()
+            .toObjects(Lottery::class.java)
+            .filter { it.status == LotteryStatus.OPEN }
+
+    /**
+     * Adds the campsite and its owner to the lottery in one transaction, so a lottery that was
+     * closed or unshared in the meantime is never changed.
+     */
+    override suspend fun addCampsite(lotteryId: String, ownerId: String, campsiteId: String) {
+        require(lotteryId.isNotBlank() && '/' !in lotteryId) { "Invalid lottery ID." }
+        require(ownerId.isNotBlank()) { "Invalid owner ID." }
+        require(campsiteId.isNotBlank()) { "Invalid campsite ID." }
+
+        val reference = lotteries.document(lotteryId)
+        db.runTransaction { transaction ->
+            val lottery = transaction.get(reference).toObject(Lottery::class.java)
+            checkNotNull(lottery) { "Lottery not found." }
+            check(lottery.shared) { "This lottery is not open to other owners." }
+            check(lottery.status == LotteryStatus.OPEN) { "This lottery is no longer open." }
+            transaction.update(
+                reference,
+                "campsiteIds", FieldValue.arrayUnion(campsiteId),
+                "participantOwnerIds", FieldValue.arrayUnion(ownerId)
+            )
+        }.await()
     }
 }

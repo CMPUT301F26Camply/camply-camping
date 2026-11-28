@@ -8,7 +8,9 @@ import com.example.camply.user.model.Profile
 import com.example.camply.user.model.User
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.Blob
+import com.google.android.gms.tasks.Tasks
 import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.firestore.firestore
 
 
@@ -198,20 +200,27 @@ class UserRepository {
             .addOnFailureListener { onFailure() }
     }
     /**
-     * Retrieves every user document whose role field matches the requested role.
+     * Retrieves every user whose role matches the requested role.
+     *
+     * An admin profile that was also given the role (US 03.11.01) is included, so its campsites
+     * can still be browsed by owner.
      *
      * @param role the Firestore role to match, such as "owner"
-     * @param onSuccess called with the matching user documents
-     * @param onFailure called if the query fails
+     * @param onSuccess called with the matching users
+     * @param onFailure called if a query fails
      */
     fun getUsersByRole(
         role: String,
         onSuccess: (List<User>) -> Unit,
         onFailure: () -> Unit
     ) {
-        db.collection("users").whereEqualTo("role", role).get()
-            .addOnSuccessListener { snapshot ->
-                val users = snapshot.documents.mapNotNull { document ->
+        val usersCollection = db.collection("users")
+        Tasks.whenAllSuccess<QuerySnapshot>(
+            usersCollection.whereEqualTo("role", role).get(),
+            usersCollection.whereArrayContains("additionalRoles", role).get()
+        )
+            .addOnSuccessListener { snapshots ->
+                val users = snapshots.flatMap { it.documents }.distinctBy { it.id }.mapNotNull { document ->
                     val name = document.getString("name") ?: return@mapNotNull null
                     val email = document.getString("email") ?: ""
                     val phone = document.getString("phoneNumber") ?: ""
@@ -221,7 +230,6 @@ class UserRepository {
             }
             .addOnFailureListener { onFailure() }
     }
-
     /**
      * Retrieves every user document and builds the matching user object.
      *
@@ -255,8 +263,36 @@ class UserRepository {
         return when (document.getString("role")) {
             "entrant" -> EntrantUser(document.id, profile)
             "owner" -> CampsiteOwnerUser(document.id, profile)
-            "admin" -> AdminUser(document.id, profile)
+            "admin" -> AdminUser(document.id, profile, readAdditionalRoles(document))
             else -> null
         }
+    }
+
+    /**
+     * Reads the additional roles stored on an admin's user document (US 03.11.01).
+     *
+     * @param document one document from the users collection
+     * @return the additional roles, or an empty set when none are stored
+     */
+    fun readAdditionalRoles(document: DocumentSnapshot): Set<String> =
+        (document.get("additionalRoles") as? List<*>).orEmpty().filterIsInstance<String>().toSet()
+
+    /**
+     * Saves the additional roles of an admin profile.
+     *
+     * @param uid the Firebase UID identifying the user's document
+     * @param roles the complete set of additional roles to store
+     * @param onSuccess called after the roles are saved
+     * @param onFailure called if saving fails
+     */
+    fun updateAdditionalRoles(
+        uid: String,
+        roles: Set<String>,
+        onSuccess: () -> Unit,
+        onFailure: () -> Unit
+    ) {
+        db.collection("users").document(uid).update("additionalRoles", roles.toList())
+            .addOnSuccessListener { onSuccess() }
+            .addOnFailureListener { onFailure() }
     }
 }

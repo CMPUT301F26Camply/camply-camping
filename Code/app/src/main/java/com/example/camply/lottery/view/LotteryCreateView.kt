@@ -18,6 +18,7 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -28,6 +29,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -48,7 +50,7 @@ import java.util.Date
  *
  * The first page collects the campsite, lottery range, and registration range.
  * The second page collects the booking range and the winner count.
- * US 02.04.01, US 02.04.03, US 02.04.04, US 02.04.05.
+ * US 02.04.01, US 02.04.03, US 02.04.04, US 02.04.05, US 02.04.08.
  *
  * @param model the form values this screen displays
  * @param controller checks the form and saves the lottery
@@ -131,6 +133,19 @@ class LotteryCreateView (
                 onStart = controller::onRegistrationStart,
                 onEnd = controller::onRegistrationEnd
             )
+            Spacer(Modifier.height(12.dp))
+            // US 02.04.08: lets other owners add their own campsites to this lottery.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Share with other owners", color = CamplyPalette.Ink)
+                    Text(
+                        "Other owners can add their own campsites to this lottery.",
+                        color = CamplyPalette.Ink,
+                        fontSize = 12.sp
+                    )
+                }
+                Switch(checked = model.shared, onCheckedChange = controller::onSharedChanged)
+            }
         }
         model.errorMessage?.let { message ->
             Spacer(Modifier.height(8.dp))
