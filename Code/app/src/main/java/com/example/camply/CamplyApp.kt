@@ -313,6 +313,8 @@ fun CamplyApp() {
     }
     val notificationPreferenceView = remember {
         NotificationPreferenceView(notificationPreferenceModel, notificationPreferenceController)
+    }
+
     // Admin review removal (US 03.10.01)
     val adminReviewModel = remember { AdminReviewModel() }
     val adminReviewsView = remember {
