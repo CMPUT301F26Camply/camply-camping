@@ -100,9 +100,11 @@ import com.example.camply.user.model.AdminModel
 import com.example.camply.user.model.UserModel
 import com.example.camply.campsite.view.CampsiteFormView
 import com.example.camply.user.model.AdminUser
+import com.example.camply.user.model.RoleViewSelection
 import com.example.camply.user.model.User
 import com.example.camply.user.repository.UserRepository
 import com.example.camply.user.view.CampsiteListView
+import com.example.camply.user.view.RoleTabsView
 import com.example.camply.user.view.UserProfileView
 import com.example.camply.user.view.UserSignUpView
 import kotlinx.coroutines.launch
@@ -308,6 +310,11 @@ fun CamplyApp() {
     // The side of the conversation an opened reservation thread is for. An admin who is also an owner
     // (US 03.11.01) opens owner threads from the Campsites screen while their Inbox stays the message log.
     var inboxRole by remember { mutableStateOf<ConversationRole?>(null) }
+    // The role tab picked on the Inbox and Notifications screens by a user holding several roles
+    // (US 03.11.01), or null to use that screen's default role.
+    var inboxTab by remember { mutableStateOf<String?>(null) }
+    var notificationsTab by remember { mutableStateOf<String?>(null) }
+    val roleTabsView = remember { RoleTabsView() }
 
     // Owner lottery waitlists and notifications to their entrants (US 02.09.01, US 02.10.01)
     val ownerWaitlistModel = remember { OwnerWaitlistModel() }
@@ -468,6 +475,17 @@ fun CamplyApp() {
             val accountRole = currentUser?.getRole().orEmpty()
             val roles = userModel.availableRoles
             val isEntrant = userModel.hasRole("entrant")
+            // An admin who ticked Entrant has no Lotteries or Reservations tab, so Browse shows
+            // shortcut cards to those entrant screens instead (US 03.11.01).
+            val showsEntrantShortcuts = isEntrant && !navigationModel.isInNavBar(roles, Screen.LOTTERIES)
+            // Likewise an admin who ticked Campsite owner reaches the Waitlist screen from a card on Campsites.
+            val showsWaitlistShortcut = userModel.hasRole("owner") && !navigationModel.isInNavBar(roles, Screen.WAIT_LIST)
+            // The role whose messages and notifications are shown. An admin who also holds the entrant
+            // or owner role switches between them with tabs and gets that role's notifications.
+            val inboxTabRole = RoleViewSelection.resolve(inboxTab, roles, accountRole)
+            val notificationRole = RoleViewSelection.resolve(
+                notificationsTab, roles, RoleViewSelection.defaultNotificationRole(roles)
+            )
             android.util.Log.d("Camply", "startup=${userModel.getStartupState()} user=$currentUser roles=$roles isOwner=${currentUser is CampsiteOwnerUser}")
             val owner = if (userModel.hasRole("owner")) currentUser?.asCampsiteOwner() else null
             val scope = rememberCoroutineScope()
@@ -505,8 +523,8 @@ fun CamplyApp() {
 
             if (currentUser != null)
             {
-                DisposableEffect(currentUser.getUid(), accountRole) {
-                    notificationsController.startObserving(currentUser.getUid(), accountRole)
+                DisposableEffect(currentUser.getUid(), notificationRole) {
+                    notificationsController.startObserving(currentUser.getUid(), notificationRole)
                     onDispose { notificationsController.stopObserving() }
                 }
                 LaunchedEffect(currentUser.getUid()) {
@@ -574,6 +592,16 @@ fun CamplyApp() {
                                             }
                                         } else {
                                             null
+                                        },
+                                        onOpenLotteries = if (showsEntrantShortcuts) {
+                                            { navigationController.navigateTo(Screen.LOTTERIES) }
+                                        } else {
+                                            null
+                                        },
+                                        onOpenReservations = if (showsEntrantShortcuts) {
+                                            { navigationController.navigateTo(Screen.RESERVATIONS) }
+                                        } else {
+                                            null
                                         }
                                     )
                                 } else {
@@ -624,6 +652,10 @@ fun CamplyApp() {
                             }
 
                             Screen.LOTTERIES -> {
+                                // Opened from a Browse shortcut, so Back returns there (US 03.11.01).
+                                if (showsEntrantShortcuts) {
+                                    BackHandler { navigationController.navigateTo(Screen.BROWSE) }
+                                }
                                 LaunchedEffect(currentUser.getUid()) {
                                     entrantLotteryController.loadLotteries(currentUser.getUid())
                                 }
@@ -692,10 +724,16 @@ fun CamplyApp() {
                                 }
                             }
 
-                            Screen.RESERVATIONS -> activeReservationsView.Display(currentUser.getUid()) { reservationId ->
-                                inboxReservationId = reservationId
-                                inboxRole = ConversationRole.ENTRANT
-                                navigationModel.navigateTo(Screen.INBOX)
+                            Screen.RESERVATIONS -> {
+                                // Opened from a Browse shortcut, so Back returns there (US 03.11.01).
+                                if (showsEntrantShortcuts) {
+                                    BackHandler { navigationController.navigateTo(Screen.BROWSE) }
+                                }
+                                activeReservationsView.Display(currentUser.getUid()) { reservationId ->
+                                    inboxReservationId = reservationId
+                                    inboxRole = ConversationRole.ENTRANT
+                                    navigationModel.navigateTo(Screen.INBOX)
+                                }
                             }
 
                             Screen.CAMPSITE_LIST -> {
@@ -891,6 +929,11 @@ fun CamplyApp() {
                                                     ownerController.loadCampsite()
                                                 }
                                             },
+                                            viewWaitlist = if (showsWaitlistShortcut) {
+                                                { navigationController.navigateTo(Screen.WAIT_LIST) }
+                                            } else {
+                                                null
+                                            }
                                         )
                                     }
                                 }
@@ -926,7 +969,13 @@ fun CamplyApp() {
                                 extraContent = { notificationPreferenceView.Display(currentUser.getUid()) }
                             )
 
-                            Screen.WAIT_LIST -> ownerWaitlistView.Display(currentUser.getUid())
+                            Screen.WAIT_LIST -> {
+                                // Opened from the Campsites card, so Back returns there (US 03.11.01).
+                                if (showsWaitlistShortcut) {
+                                    BackHandler { navigationController.navigateTo(Screen.CAMPSITE_LIST) }
+                                }
+                                ownerWaitlistView.Display(currentUser.getUid())
+                            }
                             Screen.PANEL -> {
                                 if (currentUser is AdminUser) {
                                     adminPanelView.Display(
@@ -980,29 +1029,40 @@ fun CamplyApp() {
                             }
 
                             Screen.INBOX -> {
-                                // A reservation thread opens on the side it was opened from; otherwise the
-                                // account's own role decides. An admin's Inbox is the message log (US 03.12.01).
-                                val role = inboxRole ?: when (accountRole) {
+                                // A reservation thread opens on the side it was opened from. Otherwise the
+                                // role tab decides; the admin tab is the message log (US 03.12.01) and the
+                                // entrant and owner tabs are that role's own Inbox (US 03.11.01).
+                                val role = inboxRole ?: when (inboxTabRole) {
                                     "owner" -> ConversationRole.OWNER
                                     "entrant" -> ConversationRole.ENTRANT
                                     else -> null
                                 }
-                                if (role == null && currentUser is AdminUser) {
-                                    messageLogView.Display(currentUser.getUid())
-                                }
-                                if (role != null) {
-                                    inboxView.Display(currentUser.getUid(), role, inboxReservationId) {
-                                        navigationModel.navigateTo(
-                                            if (role == ConversationRole.OWNER) Screen.CAMPSITE_LIST
-                                            else Screen.RESERVATIONS
-                                        )
+                                val inboxContent: @Composable () -> Unit = {
+                                    if (role == null) {
+                                        if (currentUser is AdminUser) messageLogView.Display(currentUser.getUid())
+                                    } else {
+                                        inboxView.Display(currentUser.getUid(), role, inboxReservationId) {
+                                            navigationModel.navigateTo(
+                                                if (role == ConversationRole.OWNER) Screen.CAMPSITE_LIST
+                                                else Screen.RESERVATIONS
+                                            )
+                                        }
                                     }
+                                }
+                                if (inboxRole != null) {
+                                    inboxContent()
+                                } else {
+                                    roleTabsView.Display(roles, inboxTabRole, { inboxTab = it }, inboxContent)
                                 }
                             }
 
-                            Screen.NOTIFICATIONS -> notificationsView.Display(
-                                currentUser.getUid(), accountRole, manageObservation = false
-                            )
+                            Screen.NOTIFICATIONS -> roleTabsView.Display(
+                                roles, notificationRole, { notificationsTab = it }
+                            ) {
+                                notificationsView.Display(
+                                    currentUser.getUid(), notificationRole, manageObservation = false
+                                )
+                            }
 
                             else -> Text("Screen still needs to be implemented...")
                         }

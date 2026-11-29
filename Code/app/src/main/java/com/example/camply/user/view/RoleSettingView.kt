@@ -112,10 +112,16 @@ class RoleSettingsView {
         }
     }
 
-    private fun roleLabel(role: String): String =
-        if (role == "owner") "Campsite owner" else role.replaceFirstChar { it.uppercase() }
-
     companion object {
+        /**
+         * Returns the display name of [role], shared by the Roles card and the role tabs.
+         *
+         * @param role a role such as "admin", "entrant" or "owner"
+         * @return the name shown to the user, such as "Campsite owner"
+         */
+        fun roleLabel(role: String): String =
+            if (role == "owner") "Campsite owner" else role.replaceFirstChar { it.uppercase() }
+
         /**
          * Returns the test tag of the checkbox row for [role].
          *

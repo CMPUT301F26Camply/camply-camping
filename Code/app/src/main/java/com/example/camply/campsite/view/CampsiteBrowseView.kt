@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import com.example.camply.R
 import com.example.camply.campsite.controller.CampsiteBrowseController
 import com.example.camply.campsite.model.CampsiteBrowseModel
+import com.example.camply.shared.view.CamplyActionCard
 import com.example.camply.shared.view.CamplyPalette
 import com.example.camply.shared.view.CamplyScreen
 import com.example.camply.shared.view.CenteredMessage
@@ -93,6 +94,8 @@ import kotlinx.coroutines.launch
  * Explore campsites screen: search with dropdown (US 01.01.01), filter panel (01.01.02),
  * filtered list (01.01.03) of summary cards (01.01.04).
  * Added QR code scanner for the entrant US 01.12.01
+ * An admin who also holds the entrant role gets Lotteries and Reservations shortcut cards at the
+ * top, since those entrant screens are not in the admin's navbar (US 03.11.01).
  */
 class CampsiteBrowseView(
     private val model: CampsiteBrowseModel,
@@ -109,18 +112,27 @@ class CampsiteBrowseView(
      * or returns null if unavailable.
      * @param onScanQrCode Called when the QR scanner button is tapped.
      * The button is hidden when this is null (this is so that only Entrants gets this option).
+     * @param onOpenLotteries Opens the entrant Lotteries screen. Its shortcut card is hidden when null.
+     * @param onOpenReservations Opens the entrant Reservations screen. Its shortcut card is hidden when null.
      */
     @Composable
     fun Display(
         onCampsiteClick: (String) -> Unit,
         loadPhotoPreview: suspend (String, String) -> ByteArray? = { _, _ -> null },
-        onScanQrCode: (() -> Unit)? = null
+        onScanQrCode: (() -> Unit)? = null,
+        onOpenLotteries: (() -> Unit)? = null,
+        onOpenReservations: (() -> Unit)? = null
     ) {
         val scope = rememberCoroutineScope()
         LaunchedEffect(Unit) { controller.loadCampsites() }
 
         Box(modifier = Modifier.fillMaxSize()) {
             CamplyScreen(title = "Explore campsites") {
+                if (onOpenLotteries != null || onOpenReservations != null) {
+                    EntrantShortcuts(onOpenLotteries, onOpenReservations)
+                    Spacer(Modifier.height(16.dp))
+                }
+
                 SearchRow(onCampsiteClick)
 
                 if (model.isFilterPanelVisible) {
@@ -195,6 +207,44 @@ class CampsiteBrowseView(
                         contentDescription = "Scan QR code"
                     )
                 }
+            }
+        }
+    }
+
+    /**
+     * Displays shortcut cards to the entrant screens that are missing from the navbar (US 03.11.01).
+     *
+     * Reuses the owner dashboard's action cards, so both screens look the same.
+     *
+     * @param onOpenLotteries Opens the entrant Lotteries screen, or null to hide its card.
+     * @param onOpenReservations Opens the entrant Reservations screen, or null to hide its card.
+     */
+    @Composable
+    fun EntrantShortcuts(
+        onOpenLotteries: (() -> Unit)?,
+        onOpenReservations: (() -> Unit)?
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            if (onOpenLotteries != null) {
+                CamplyActionCard(
+                    title = "Lotteries",
+                    subtitle = "View your lotteries",
+                    iconRes = R.drawable.lottery_icon,
+                    onClick = onOpenLotteries,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            if (onOpenReservations != null) {
+                CamplyActionCard(
+                    title = "Reservations",
+                    subtitle = "View your reservations",
+                    iconRes = R.drawable.reservation_icon,
+                    onClick = onOpenReservations,
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
     }

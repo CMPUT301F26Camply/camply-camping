@@ -149,4 +149,27 @@ class NavigationModelTest {
         assertTrue(model.getNavBarItems(emptyList()).isEmpty())
         assertEquals(model.getNavBarItems("admin"), model.getNavBarItems(listOf("admin", "banana")))
     }
+
+    /**
+     * Checks that an entrant already has Lotteries and Reservations in the navbar, so Browse
+     * needs no shortcut cards for them.
+     */
+    @Test
+    fun isInNavBar_entrant_hasLotteriesAndReservations() {
+        assertTrue(model.isInNavBar(listOf("entrant"), Screen.LOTTERIES))
+        assertTrue(model.isInNavBar(listOf("entrant"), Screen.RESERVATIONS))
+    }
+
+    /**
+     * Checks that an admin who ticked Entrant lacks the Lotteries and Reservations tabs, which is
+     * when Browse shows its shortcut cards (US 03.11.01).
+     */
+    @Test
+    fun isInNavBar_adminEntrant_lacksLotteriesAndReservations() {
+        for (roles in listOf(listOf("admin", "entrant"), listOf("admin", "entrant", "owner"))) {
+            assertFalse(roles.toString(), model.isInNavBar(roles, Screen.LOTTERIES))
+            assertFalse(roles.toString(), model.isInNavBar(roles, Screen.RESERVATIONS))
+            assertTrue(roles.toString(), model.isInNavBar(roles, Screen.BROWSE))
+        }
+    }
 }

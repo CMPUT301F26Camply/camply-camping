@@ -111,6 +111,18 @@ class NavigationModel {
     }
 
     /**
+     * Checks whether [screen] has its own item in the navbar of a user holding [roles].
+     *
+     * Used to offer shortcut cards to entrant screens an admin's navbar leaves out (US 03.11.01).
+     *
+     * @param roles every role the user holds, starting with the account's own role
+     * @param screen the screen to look for
+     * @return true if the navbar lists [screen]
+     */
+    fun isInNavBar(roles: List<String>, screen: Screen): Boolean =
+        getNavBarItems(roles).any { it.id == screen }
+
+    /**
      * Returns whether the bottom navbar should be displayed.
      *
      * @return true if the navbar should be visible, false otherwise
