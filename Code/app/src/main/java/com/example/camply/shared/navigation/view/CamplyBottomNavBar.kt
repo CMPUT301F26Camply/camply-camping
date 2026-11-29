@@ -31,7 +31,7 @@ class CamplyBottomNavBar(
 ) {
 
     /**
-     * Displays the bottom navigation bar for the specified user role.
+     * Displays the bottom navigation bar for a user with a single role.
      *
      * @param role the role used to determine which navigation items appear
      * @param hasUnreadNotifications whether unread notifications exist
@@ -40,8 +40,20 @@ class CamplyBottomNavBar(
     fun Display(
         role: String,
         hasUnreadNotifications: Boolean = false
+    ) = Display(listOf(role), hasUnreadNotifications)
+
+    /**
+     * Displays the bottom navigation bar for every role the user holds (US 03.11.01).
+     *
+     * @param roles the user's roles, starting with the account's own role
+     * @param hasUnreadNotifications whether unread notifications exist
+     */
+    @Composable
+    fun Display(
+        roles: List<String>,
+        hasUnreadNotifications: Boolean = false
     ) {
-        val items = navigationModel.getNavBarItems(role)
+        val items = navigationModel.getNavBarItems(roles)
         val currentScreen = navigationModel.getCurrentScreen()
 
         /*

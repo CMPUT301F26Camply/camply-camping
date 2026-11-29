@@ -52,12 +52,9 @@ class UserModel {
 
     private var profileImageLoaded = false // Prevents repeated Firestore reads after the image has been loaded
 
-    // US 03.11.01: roles of an admin profile that can also be an entrant and/or campsite owner
+    // US 03.11.01: an admin profile can also be an entrant and/or campsite owner, all at once
 
-    // Named selectedRole (not activeRole) so its generated getter doesn't clash with getActiveRole()
-    private var selectedRole by mutableStateOf<String?>(null) // Role being acted as, or null for the account's own role
-
-    var availableRoles by mutableStateOf<List<String>>(emptyList()) // Roles the current user can act as
+    var availableRoles by mutableStateOf<List<String>>(emptyList()) // Every role the current user holds, account role first
         private set
 
     var isSavingRoles by mutableStateOf(false) // True while a role change is being saved to Firestore
@@ -148,20 +145,20 @@ class UserModel {
                     }
 
                 } else if (replaceIfMissing) {
-            // The account on this device no longer has a profile. Replace it
-            // before signup so the old UID is not used again.
-            deviceIdentityService.replaceIdentity { successful ->
-                val newUid = deviceIdentityService.getCurrentUserId()
-                if (successful && newUid != null) {
-                    checkAndLoadUserProfile(newUid, replaceIfMissing = false)
+                    // The account on this device no longer has a profile. Replace it
+                    // before signup so the old UID is not used again.
+                    deviceIdentityService.replaceIdentity { successful ->
+                        val newUid = deviceIdentityService.getCurrentUserId()
+                        if (successful && newUid != null) {
+                            checkAndLoadUserProfile(newUid, replaceIfMissing = false)
+                        } else {
+                            currentStartupState = "error"
+                        }
+                    }
                 } else {
-                    currentStartupState = "error"
+                    // No profile exists so the user must complete signup
+                    currentStartupState = "signup"
                 }
-            }
-        } else {
-            // No profile exists so the user must complete signup
-            currentStartupState = "signup"
-        }
             },
             onFailure = {
                 // The Firestore request failed
@@ -454,43 +451,32 @@ class UserModel {
     }
 
     /**
-     * Makes [user] the current user and starts them acting as their own role.
+     * Makes [user] the current user and loads every role they hold.
      *
      * @param user the user whose profile was loaded or just created
      */
     private fun enter(user: User) {
         loadedUser = user
         availableRoles = user.getAvailableRoles()
-        selectedRole = null
         currentStartupState = "ready"
     }
 
     /**
-     * Gets the role the user is currently acting as (US 03.11.01).
+     * Checks whether the current user holds [role] (US 03.11.01).
      *
-     * @return the role being acted as, or null if no profile has been loaded
+     * An admin can hold the entrant and owner roles at the same time as the admin role, so a
+     * screen for a role is shown whenever the user holds that role.
+     *
+     * @param role the role to check, such as "entrant" or "owner"
+     * @return true if the current user holds [role]
      */
-    fun getActiveRole(): String? = selectedRole ?: loadedUser?.getRole()
+    fun hasRole(role: String): Boolean = role in availableRoles
 
     /**
-     * Switches the role the user is acting as.
-     *
-     * @param role one of the user's available roles
-     * @return true if the user acts as [role] now, false if the role is not available to them
-     */
-    fun switchRole(role: String): Boolean {
-        val user = loadedUser ?: return false
-        if (role !in user.getAvailableRoles()) return false
-
-        selectedRole = role
-        return true
-    }
-
-    /**
-     * Lets the current admin also act as an entrant or campsite owner, or stops them doing so.
+     * Adds the entrant or campsite owner role to the current admin, or removes it.
      *
      * The change is saved first and applied to the admin only once Firestore confirms it. Admin
-     * access is never affected. If the role being acted as is removed, the admin role takes over.
+     * access is never affected, and the other additional role is kept.
      *
      * @param role the role to grant or remove
      * @param enabled true to grant the role, false to remove it
@@ -510,7 +496,6 @@ class UserModel {
             onSuccess = {
                 if (enabled) admin.grantRole(role) else admin.revokeRole(role)
                 availableRoles = admin.getAvailableRoles()
-                if (!enabled && selectedRole == role) selectedRole = admin.getRole()
                 isSavingRoles = false
             },
             onFailure = {
