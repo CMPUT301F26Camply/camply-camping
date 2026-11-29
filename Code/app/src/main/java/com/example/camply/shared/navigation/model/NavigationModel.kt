@@ -58,10 +58,9 @@ class NavigationModel {
     )
 
     private val adminNavBarItems = listOf(
-        // TODO: In here for now but need to change flow of notifications to be inside inbox...
         NavBarItem(Screen.PROFILE, "Profile", R.drawable.profile_icon),
         NavBarItem(Screen.PANEL, "Panel", R.drawable.admin_panel),
-        NavBarItem(Screen.INBOX, "Inbox", R.drawable.inbox_icon),
+        NavBarItem(Screen.INBOX, "Message logs", R.drawable.inbox_icon),
         NavBarItem(Screen.NOTIFICATIONS, "Notifications", R.drawable.inbox_icon)
     )
 
