@@ -1,6 +1,7 @@
 package com.example.camply.campsite.controller
 
 import com.example.camply.campsite.model.QRcodeScannerModel
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Handles QR scanning for entrants (US 01.12.01)
@@ -26,7 +27,9 @@ class QRcodeScannerController(
         val link = rawValue?.trim() ?: ""
         val campsiteId = link.removePrefix(campsiteLink)
 
-        if (!link.startsWith(campsiteLink) || campsiteId.isEmpty() || campsiteId.contains("/")) {
+        if (!link.startsWith(campsiteLink) || campsiteId.isEmpty() ||
+            campsiteId.contains("/") || campsiteId.any { it.isWhitespace() }
+        ) {
             model.errorMessage = "That QR code isn't a Camply campsite."
             return
         }
@@ -38,6 +41,8 @@ class QRcodeScannerController(
             } else {
                 model.errorMessage = "This campsite no longer exists."
             }
+        } catch (e: CancellationException) {
+            throw e   // the scanner was closed mid-lookup; not an error
         } catch (e: Exception) {
             model.errorMessage = "Couldn't look up that campsite. Check your connection and try again."
         } finally {

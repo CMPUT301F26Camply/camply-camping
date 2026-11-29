@@ -20,11 +20,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.example.camply.campsite.controller.CampsiteBrowseController
 import com.example.camply.campsite.controller.CampsiteDetailController
+import com.example.camply.campsite.controller.QRcodeScannerController
 import com.example.camply.campsite.model.Campsite
 import com.example.camply.campsite.model.CampsiteBrowseModel
 import com.example.camply.campsite.model.CampsiteDetailModel
 import com.example.camply.campsite.model.DateRange
 import com.example.camply.campsite.model.FirestoreCampsiteRepository
+import com.example.camply.campsite.model.QRcodeScannerModel
 import com.example.camply.campsite.view.CampsiteBrowseView
 import com.example.camply.campsite.view.CampsiteDetailView
 import com.example.camply.lottery.controller.CampsiteLotteryController
@@ -151,9 +153,13 @@ fun CamplyApp() {
     val campsiteDetailModel = remember { CampsiteDetailModel() }
     val campsiteDetailController = remember { CampsiteDetailController(campsiteDetailModel, campsiteRepository) }
     val campsiteDetailView = remember { CampsiteDetailView(campsiteDetailModel, campsiteDetailController) }
+
     // QR code scanner for entrant US 01.12.01
     var showQrScanner by remember { mutableStateOf(false) }
-    var qrScanError by remember { mutableStateOf<String?>(null) }
+    val qrScannerModel = remember { QRcodeScannerModel() }
+    val qrScannerController = remember {
+        QRcodeScannerController(qrScannerModel) { id -> campsiteRepository.getCampsite(id) != null }
+    }
     val qrScannerView = remember { QRcodeScannerView() }
 
     // Owner lottery registration (now editing enabled). US 02.04.01, US 02.04.02, 02.04.03, 02.04.04, 02.04.05, 02.04.06
@@ -382,6 +388,14 @@ fun CamplyApp() {
                 owner?.let { OwnerController(it, campsiteRepository) }
             }
 
+            // Close the QR scanner if the current user is not an entrant (US 01.12.01)
+            LaunchedEffect(currentUser?.getRole()) {
+                if (currentUser?.getRole() != "entrant") {
+                    showQrScanner = false
+                    qrScannerModel.reset()
+                }
+            }
+
             LaunchedEffect(ownerController) {
                 if (ownerController != null) {
                     navigationModel.navigateTo(Screen.CAMPSITE_LIST)
@@ -421,38 +435,35 @@ fun CamplyApp() {
 
                             Screen.BROWSE -> {
                                 val openId = selectedCampsiteId
-                                if (showQrScanner) {
-                                    BackHandler {
+                                val isEntrant = currentUser.getRole() == "entrant"
+
+                                if (showQrScanner && isEntrant) {
+                                    // Canceled when the scanner leaves the screen, so a slow lookup
+                                    // can't open a campsite after the entrant has already backed out.
+                                    val qrScope = rememberCoroutineScope()
+                                    val closeScanner = {
+                                        qrScannerModel.reset()
                                         showQrScanner = false
-                                        qrScanError = null
                                     }
-                                    qrScannerView.Display(
-                                        errorMessage = qrScanError,
-                                        onScanned = { text ->
-                                            val id = if (text.startsWith("camply://campsite/")) {
-                                                text.removePrefix("camply://campsite/")
-                                            } else {
-                                                ""
-                                            }
-                                            if (id.isBlank()) {
-                                                qrScanError = "This is not a Camply campsite QR code."
-                                            } else {
-                                                scope.launch {
-                                                    if (campsiteRepository.getCampsite(id) == null) {
-                                                        qrScanError = "This campsite could not be found."
-                                                    } else {
-                                                        qrScanError = null
-                                                        showQrScanner = false
-                                                        selectedCampsiteId = id
-                                                    }
-                                                }
-                                            }
-                                        },
-                                        onDismissError = { qrScanError = null },
-                                        onBack = {
+                                    BackHandler { closeScanner() }
+
+                                    LaunchedEffect(qrScannerModel.getCampsiteId) {
+                                        val id = qrScannerModel.getCampsiteId
+                                        if (id != null) {
+                                            qrScannerController.onNavigationHandled()
                                             showQrScanner = false
-                                            qrScanError = null
+                                            selectedCampsiteId = id
                                         }
+                                    }
+
+                                    qrScannerView.Display(
+                                        isChecking = qrScannerModel.checkCampsite,
+                                        errorMessage = qrScannerModel.errorMessage,
+                                        onScanned = { text ->
+                                            qrScope.launch { qrScannerController.onQrCodeScanned(text) }
+                                        },
+                                        onDismissError = qrScannerController::onErrorDismissed,
+                                        onBack = closeScanner
                                     )
                                 } else if (openId == null) {
                                     campsiteBrowseView.Display(
@@ -460,8 +471,11 @@ fun CamplyApp() {
                                         loadPhotoPreview = { campsiteId, photoId ->
                                             campsiteRepository.getCampsitePreview(campsiteId, photoId)
                                         },
-                                        onScanQrCode = if (currentUser.getRole() == "entrant") {
-                                            { showQrScanner = true }
+                                        onScanQrCode = if (isEntrant) {
+                                            {
+                                                qrScannerController.onScanStarted()
+                                                showQrScanner = true
+                                            }
                                         } else {
                                             null
                                         }
@@ -609,7 +623,7 @@ fun CamplyApp() {
                                                 onBack = { ownerShowLottery = false }
                                             )
                                         }
-                                        } else if (ownerShowForm) {
+                                    } else if (ownerShowForm) {
                                         BackHandler(enabled = !ownerSaving) {
                                             ownerController.removeErrorsFromList()
                                             ownerShowForm = false

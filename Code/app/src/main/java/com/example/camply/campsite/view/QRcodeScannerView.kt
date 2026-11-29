@@ -19,6 +19,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,13 +50,15 @@ class QRcodeScannerView {
     /**
      * Displays the scanner.
      *
+     * @param isChecking True while the caller is looking up the scanned campsite. The camera stays paused.
      * @param errorMessage Message shown under the camera when the last scan was not accepted, or null.
-     * @param onScanned Called once with the text of a scanned QR code. Scanning pauses until the owner taps "Scan again".
+     * @param onScanned Called once with the text of a scanned QR code. Scanning pauses until "Scan again".
      * @param onDismissError Called when the entrant taps "Scan again", so the caller can clear its error.
      * @param onBack Called when leaving the scanner.
      */
     @Composable
     fun Display(
+        isChecking: Boolean,
         errorMessage: String?,
         onScanned: (String) -> Unit,
         onDismissError: () -> Unit,
@@ -82,6 +85,7 @@ class QRcodeScannerView {
             if (hasPermission) {
                 ScannerPreview(
                     modifier = Modifier.weight(1f),
+                    isChecking = isChecking,
                     errorMessage = errorMessage,
                     onScanned = onScanned,
                     onDismissError = onDismissError
@@ -94,7 +98,6 @@ class QRcodeScannerView {
             }
 
             Spacer(Modifier.height(12.dp))
-
             SecondaryButton(
                 text = "Back",
                 onClick = onBack
@@ -105,6 +108,7 @@ class QRcodeScannerView {
     @Composable
     private fun ScannerPreview(
         modifier: Modifier,
+        isChecking: Boolean,
         errorMessage: String?,
         onScanned: (String) -> Unit,
         onDismissError: () -> Unit
@@ -112,20 +116,28 @@ class QRcodeScannerView {
         val lifecycleOwner = LocalLifecycleOwner.current
         var scanner by remember { mutableStateOf<DecoratedBarcodeView?>(null) }
         var scanHandled by remember { mutableStateOf(false) }
+        var isResumed by remember { mutableStateOf(false) }
+        val currentOnScanned by rememberUpdatedState(onScanned)
 
-        DisposableEffect(lifecycleOwner, scanner) {
+        // Only tracks whether the screen is in the foreground; never starts the camera itself.
+        DisposableEffect(lifecycleOwner) {
             val observer = LifecycleEventObserver { _, event ->
                 when (event) {
-                    Lifecycle.Event.ON_RESUME -> if (!scanHandled) scanner?.resume()
-                    Lifecycle.Event.ON_PAUSE -> scanner?.pause()
+                    Lifecycle.Event.ON_RESUME -> isResumed = true
+                    Lifecycle.Event.ON_PAUSE -> isResumed = false
                     else -> {}
                 }
             }
             lifecycleOwner.lifecycle.addObserver(observer)
-            onDispose {
-                lifecycleOwner.lifecycle.removeObserver(observer)
-                scanner?.pause()
-            }
+            onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        }
+
+        // The only place the camera is started or stopped.
+        val shouldScan = isResumed && !scanHandled && !isChecking && errorMessage == null
+        DisposableEffect(scanner, shouldScan) {
+            val view = scanner
+            if (shouldScan) view?.resume() else view?.pause()
+            onDispose { view?.pause() }
         }
 
         Column(
@@ -152,14 +164,21 @@ class QRcodeScannerView {
                             if (!scanHandled && !text.isNullOrBlank()) {
                                 scanHandled = true
                                 pause()
-                                onScanned(text)
+                                currentOnScanned(text)
                             }
                         })
-                        resume()
                         scanner = this
                     }
                 }
             )
+
+            if (isChecking) {
+                Text(
+                    text = "Checking campsite…",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
 
             if (errorMessage != null) {
                 Text(
@@ -172,7 +191,6 @@ class QRcodeScannerView {
                     text = "Scan again",
                     onClick = {
                         scanHandled = false
-                        scanner?.resume()
                         onDismissError()
                     }
                 )
