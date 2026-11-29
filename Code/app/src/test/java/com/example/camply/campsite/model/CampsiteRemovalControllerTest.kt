@@ -109,7 +109,10 @@ class CampsiteRemovalControllerTest {
      */
     @Test
     fun removeCampsite_lotteryHasOtherCampsites_removesOnlyThisCampsite() = runBlocking {
-        campsiteRepository.campsites = listOf(campsite())
+        campsiteRepository.campsites = listOf(
+            campsite(),
+            Campsite(id = "other", name = "Other", ownerId = OWNER_ID)
+        )
         removalRepository.lotteries = listOf(lottery("lottery1", listOf(CAMPSITE_ID, "other")))
         removalRepository.entrants = mapOf("lottery1" to listOf("entrant1"))
 
@@ -211,7 +214,121 @@ class CampsiteRemovalControllerTest {
         assertFalse(model.isRemoving)
         assertTrue(campsiteRepository.deletedIds.isEmpty())
     }
+    /**
+     * A non-host with no campsite left stays out of a cancelled lottery.
+     * The controller removes that campsite and tells the entrants. The Firestore
+     * transaction in removeCampsiteFromLottery drops their uid from participantOwnerIds.
+     */
+    @Test
+    fun removeCampsite_nonHostWithNoneLeft_removesCampsiteAndNotifiesEntrants() = runBlocking {
+        campsiteRepository.campsites = listOf(
+            Campsite(id = "guestCamp", name = "Guest Site", ownerId = "guestOwner"),
+            Campsite(id = "hostCamp", name = "Host Site", ownerId = OWNER_ID)
+        )
+        removalRepository.lotteries = listOf(
+            Lottery(
+                id = "shared",
+                ownerId = OWNER_ID,
+                campsiteIds = listOf("guestCamp", "hostCamp"),
+                participantOwnerIds = listOf(OWNER_ID, "guestOwner")
+            )
+        )
+        removalRepository.entrants = mapOf("shared" to listOf("entrant1"))
 
+        val removed = controller.removeCampsite("guestCamp")
+
+        assertTrue(removed)
+        assertEquals(listOf("shared" to "guestCamp"), removalRepository.removedFromLotteries)
+        assertTrue(removalRepository.deletedLotteries.isEmpty())
+        assertEquals(listOf("guestCamp"), campsiteRepository.deletedIds)
+        val notice = notificationRepository.sent.single()
+        assertEquals("entrant1", notice.recipientId)
+        assertEquals(NotificationType.CAMPSITE_REMOVED_FROM_LOTTERY, notice.type)
+        assertEquals("One of the campsites has been removed.", notice.content)
+    }
+
+    /**
+     * The host's last campsite cancels the lottery, deletes it, and tells entrants and the other owners.
+     */
+    @Test
+    fun removeCampsite_hostLastCampsite_cancelsAndNotifiesEntrantsAndOwners() = runBlocking {
+        campsiteRepository.campsites = listOf(
+            Campsite(id = CAMPSITE_ID, name = "Lakeside", ownerId = OWNER_ID),
+            Campsite(id = "otherCamp", name = "Pine", ownerId = "otherOwner")
+        )
+        removalRepository.lotteries = listOf(
+            Lottery(
+                id = "shared",
+                ownerId = OWNER_ID,
+                campsiteIds = listOf(CAMPSITE_ID, "otherCamp"),
+                participantOwnerIds = listOf(OWNER_ID, "otherOwner")
+            )
+        )
+        removalRepository.entrants = mapOf("shared" to listOf("entrant1"))
+
+        val removed = controller.removeCampsite(CAMPSITE_ID)
+
+        assertTrue(removed)
+        assertEquals(listOf("shared"), removalRepository.deletedLotteries)
+        assertTrue(removalRepository.removedFromLotteries.isEmpty())
+        assertEquals(listOf(CAMPSITE_ID), campsiteRepository.deletedIds)
+        assertEquals(listOf("entrant1", "otherOwner"), notificationRepository.sent.map { it.recipientId })
+        assertEquals(NotificationType.LOTTERY_CANCELLED, notificationRepository.sent[0].type)
+        assertEquals(NotificationType.CAMPSITE_REMOVED_FROM_LOTTERY, notificationRepository.sent[1].type)
+        assertEquals(
+            "Pine was removed because the lottery was cancelled.",
+            notificationRepository.sent[1].content
+        )
+    }
+
+    /**
+     * A host who still has another campsite in the lottery does not cancel it.
+     */
+    @Test
+    fun removeCampsite_hostStillHasCampsite_doesNotCancel() = runBlocking {
+        campsiteRepository.campsites = listOf(
+            Campsite(id = CAMPSITE_ID, name = "Lakeside", ownerId = OWNER_ID),
+            Campsite(id = "hostCamp2", name = "Ridge", ownerId = OWNER_ID)
+        )
+        removalRepository.lotteries = listOf(
+            Lottery(
+                id = "shared",
+                ownerId = OWNER_ID,
+                campsiteIds = listOf(CAMPSITE_ID, "hostCamp2"),
+                participantOwnerIds = listOf(OWNER_ID)
+            )
+        )
+        removalRepository.entrants = mapOf("shared" to listOf("entrant1"))
+
+        val removed = controller.removeCampsite(CAMPSITE_ID)
+
+        assertTrue(removed)
+        assertTrue(removalRepository.deletedLotteries.isEmpty())
+        assertEquals(listOf("shared" to CAMPSITE_ID), removalRepository.removedFromLotteries)
+        assertEquals(listOf(CAMPSITE_ID), campsiteRepository.deletedIds)
+        assertEquals(NotificationType.CAMPSITE_REMOVED_FROM_LOTTERY, notificationRepository.sent.single().type)
+        assertEquals("entrant1", notificationRepository.sent.single().recipientId)
+    }
+
+    /**
+     * Removal deletes the campsite document only. Ratings on the campsites stay.
+     */
+    @Test
+    fun removeCampsite_doesNotDeleteRatings() = runBlocking {
+        val removedCampsite = Campsite(id = CAMPSITE_ID, name = "Lakeside", ownerId = OWNER_ID, rating = 4.5)
+        val other = Campsite(id = "hostCamp2", name = "Ridge", ownerId = OWNER_ID, rating = 3.0)
+        campsiteRepository.campsites = listOf(removedCampsite, other)
+        removalRepository.lotteries = listOf(
+            Lottery(id = "shared", ownerId = OWNER_ID, campsiteIds = listOf(CAMPSITE_ID, "hostCamp2"))
+        )
+
+        val removed = controller.removeCampsite(CAMPSITE_ID)
+
+        assertTrue(removed)
+        assertEquals(listOf(CAMPSITE_ID), campsiteRepository.deletedIds)
+        assertEquals(4.5, removedCampsite.rating)
+        assertEquals(3.0, campsiteRepository.getCampsite("hostCamp2")?.rating)
+    }
     private fun campsite() = Campsite(id = CAMPSITE_ID, name = "Lakeside", ownerId = OWNER_ID)
 
     private fun lottery(id: String, campsiteIds: List<String>) = Lottery(
