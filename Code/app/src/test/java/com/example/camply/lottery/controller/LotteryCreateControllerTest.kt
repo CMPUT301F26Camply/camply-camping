@@ -60,7 +60,8 @@ class LotteryCreateControllerTest {
                 bookingStart = "2026-11-06",
                 bookingEnd = "2026-11-10",
                 numberOfWinners = 2,
-                status = LotteryStatus.OPEN
+                status = LotteryStatus.OPEN,
+                participantOwnerIds = listOf("owner-1") // the creating owner is a participant by default
             ),
             lotteries.created.single()
         )

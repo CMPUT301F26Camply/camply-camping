@@ -1,4 +1,3 @@
-
 package com.example.camply.lottery.view
 
 import android.icu.util.Calendar
@@ -75,7 +74,8 @@ class UpdateLotteryView(
     fun Display(
         ownerId: String,
         onAddLottery: () -> Unit,
-        onBack: () -> Unit
+        onBack: () -> Unit,
+        onOpenSharedLotteries: () -> Unit = {}
     ) {
         androidx.compose.runtime.LaunchedEffect(ownerId) {
             controller.loadLotteries(ownerId)
@@ -86,13 +86,14 @@ class UpdateLotteryView(
         if (editing != null) {
             EditForm(editing)
         } else {
-            LotteryList(onAddLottery, onBack)
+            LotteryList(onAddLottery, onBack, onOpenSharedLotteries)
         }
     }
     @Composable
     private fun LotteryList(
         onAddLottery: () -> Unit,
-        onBack: () -> Unit
+        onBack: () -> Unit,
+        onOpenSharedLotteries: () -> Unit
     ) {
         Column(
             modifier = Modifier
@@ -172,6 +173,10 @@ class UpdateLotteryView(
                 }
             }
 
+            SecondaryButton(text = "Shared lotteries", onClick = onOpenSharedLotteries)
+
+            Spacer(Modifier.height(8.dp))
+
             SecondaryButton(text = "Back", onClick = onBack)
 
             Spacer(Modifier.height(12.dp))
@@ -180,7 +185,7 @@ class UpdateLotteryView(
     @Composable
     private fun LotteryCard(lottery: Lottery) {
 
-        val names = model.ownedCampsites
+        val names = model.lotteryCampsites
             .filter { it.id in lottery.campsiteIds }
             .joinToString(", ") { it.name }
             .ifBlank { "${lottery.campsiteIds.size} campsite(s)" }
@@ -309,7 +314,7 @@ class UpdateLotteryView(
                                 color = CamplyPalette.Ink
                             )
 
-                            model.ownedCampsites
+                            model.lotteryCampsites
                                 .filter { it.id in lottery.campsiteIds }
                                 .forEach { campsite ->
 

@@ -56,7 +56,7 @@ import com.example.camply.shared.view.DestructiveConfirmationDialog
 import com.example.camply.shared.view.ErrorMessage
 import com.example.camply.shared.view.OrangeCard
 import com.example.camply.shared.view.PrimaryButton
-import com.example.camply.shared.view.SecondaryButton // ▶ NEW
+import com.example.camply.shared.view.SecondaryButton
 import com.example.camply.shared.view.camplyTextFieldColors
 import com.example.camply.user.controller.UserController
 import com.example.camply.user.model.User
@@ -69,9 +69,12 @@ import kotlinx.coroutines.withContext
 /**
  * Displays and edits the current user's profile and profile image.
  *
- * Supports personal information updates (US 01.07.03) and profile image management (US 01.08.02).
+ * Supports personal information updates (US 01.07.03), profile image management (US 01.08.02)
+ * and, for admin profiles, choosing the roles to act as (US 03.11.01).
  */
 class UserProfileView {
+
+    private val roleSettingsView = RoleSettingsView()
 
     /**
      * Displays the current profile and forwards changes to the controller.
@@ -79,14 +82,14 @@ class UserProfileView {
      * @param user The currently signed-in user.
      * @param userController The controller handling profile updates.
      * @param onOpenSettings Opens the Settings screen (US 01.11.01); null hides the button.
+     * @param onDeleteProfile Deletes the profile and returns an error message, or null on success; null hides the delete button.
      */
     @Composable
     fun Display(
         user: User,
         userController: UserController,
-        onOpenSettings: (() -> Unit)? = null, // ▶ NEW
+        onOpenSettings: (() -> Unit)? = null,
         onDeleteProfile: (suspend (User) -> String?)? = null
-
     ) {
         val profile = user.getProfile()
 
@@ -211,7 +214,8 @@ class UserProfileView {
             } else {
                 null
             }
-        ) {            OrangeCard(modifier = Modifier.weight(1f)) {
+        ) {
+            OrangeCard(modifier = Modifier.weight(1f)) {
 
                 Column(
                     modifier = Modifier
@@ -401,6 +405,9 @@ class UserProfileView {
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
+
+                    // US 03.11.01: admin profiles choose and switch the role they act as.
+                    roleSettingsView.Display(user, userController)
                 }
 
 
@@ -433,7 +440,6 @@ class UserProfileView {
                     enabled = !isSavingProfile
                 )
 
-                // ▶ NEW
                 if (onOpenSettings != null) {
                     Spacer(Modifier.height(8.dp))
                     SecondaryButton("Settings & policies", onOpenSettings)

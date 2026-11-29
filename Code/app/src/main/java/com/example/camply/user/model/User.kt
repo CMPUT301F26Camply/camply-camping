@@ -38,4 +38,21 @@ abstract class User(
      * @return the user's account role
      */
     abstract fun getRole(): String
+
+    /**
+     * Returns every role this user can act as.
+     *
+     * A single-role account can only act as its own role. Accounts that can hold more roles,
+     * such as an admin profile (US 03.11.01), override this.
+     *
+     * @return the roles available to this user, starting with the account's own role
+     */
+    open fun getAvailableRoles(): List<String> = listOf(getRole())
+
+    /**
+     * Returns the campsite owner persona this user can act through.
+     *
+     * @return the owner persona, or null if this user cannot act as a campsite owner
+     */
+    open fun asCampsiteOwner(): CampsiteOwnerUser? = null
 }
