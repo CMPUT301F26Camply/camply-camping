@@ -108,7 +108,8 @@ class NotificationsController(
      * notifications screen is closed.
      *
      * When the user has opted out of device notifications (US 01.10.01) nothing is shown, but the
-     * notification records are still stored and listed on the notifications screen.
+     * notification records are still stored and listed on the notifications screen. Nothing is shown
+     * either until the saved preference has loaded, so an opt-out is never missed during startup.
      *
      * @param userId The user's Firebase user ID.
      * @param show Shows a device notification with the given title and text.
@@ -125,7 +126,7 @@ class NotificationsController(
                 // The first update is the existing inbox, so it never pops up.
                 // Opting out only hides the device pop-up. seenIds below is still updated, so turning
                 // notifications back on never shows old records.
-                if (seen != null && preferences.deviceNotificationsEnabled) {
+                if (seen != null && preferences.canShowDeviceNotifications) {
                     records
                         .filter { it.id !in seen && !it.isRead }
                         // Ignores anything older than this session.

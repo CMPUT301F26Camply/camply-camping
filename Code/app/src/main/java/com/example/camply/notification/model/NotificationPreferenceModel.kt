@@ -14,10 +14,18 @@ import androidx.compose.runtime.setValue
  * Opting out only hides the device pop-up. Notification records are still saved and listed on the
  * notifications screen, and lottery results and reservation eligibility are never affected.
  * The setting defaults to enabled, which is how Camply behaved before the setting existed.
+ *
+ * Until the saved choice is known ([isLoaded]) device notifications are held back, so an entrant who
+ * opted out never sees a pop-up while the app is starting. If loading fails they stay held back until
+ * the entrant saves a choice in Settings.
  */
 class NotificationPreferenceModel {
 
     var deviceNotificationsEnabled: Boolean by mutableStateOf(true)
+        private set
+
+    /** True once the saved preference has been loaded or the user has saved a new one. */
+    var isLoaded: Boolean by mutableStateOf(false)
         private set
 
     var isSaving: Boolean by mutableStateOf(false)
@@ -26,6 +34,10 @@ class NotificationPreferenceModel {
     var errorMessage: String? by mutableStateOf(null)
         private set
 
+    /** Whether a device notification may be shown right now: the choice is known and not opted out. */
+    val canShowDeviceNotifications: Boolean
+        get() = isLoaded && deviceNotificationsEnabled
+
     /**
      * Stores the saved or loaded preference.
      *
@@ -33,6 +45,7 @@ class NotificationPreferenceModel {
      */
     fun showPreference(enabled: Boolean) {
         deviceNotificationsEnabled = enabled
+        isLoaded = true
         isSaving = false
         errorMessage = null
     }

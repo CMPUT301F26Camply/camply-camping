@@ -52,11 +52,13 @@ import com.example.camply.lottery.service.LotteryDrawService
 import com.example.camply.lottery.view.CampsiteLotteryView
 import com.example.camply.lottery.view.EntrantLotteryView
 import com.example.camply.lottery.view.LotteryOpportunityView
+import com.example.camply.lottery.view.LotteryCampsiteChoiceView
 import com.example.camply.lottery.view.LotteryCreateView
 import com.example.camply.lottery.view.OwnerWaitlistView
 import com.example.camply.messaging.repository.FirestoreConversationRepository
 import com.example.camply.messaging.model.ConversationRole
 import com.example.camply.messaging.view.InboxView
+import com.example.camply.messaging.view.MessageLogView
 import com.example.camply.notification.controller.NotificationsController
 import com.example.camply.notification.model.NotificationsModel
 import com.example.camply.notification.repository.FirestoreNotificationLogRepository
@@ -76,13 +78,13 @@ import com.example.camply.reservations.service.BookingService
 import com.example.camply.reservations.view.ActiveReservationsView
 import com.example.camply.reservations.view.OwnerReservationsView
 import com.example.camply.reservations.view.ReservationBookingView
-import com.example.camply.review.controller.CampsiteFeedbackController // ▶ NEW
-import com.example.camply.review.model.CampsiteFeedbackModel // ▶ NEW
-import com.example.camply.review.repository.FirestoreFeedbackRepository // ▶ NEW
-import com.example.camply.review.view.CampsiteFeedbackView // ▶ NEW
-import com.example.camply.settings.controller.SettingsController // ▶ NEW
-import com.example.camply.settings.model.SettingsModel // ▶ NEW
-import com.example.camply.settings.view.SettingsView // ▶ NEW
+import com.example.camply.review.controller.CampsiteFeedbackController
+import com.example.camply.review.model.CampsiteFeedbackModel
+import com.example.camply.review.repository.FirestoreFeedbackRepository
+import com.example.camply.review.view.CampsiteFeedbackView
+import com.example.camply.settings.controller.SettingsController
+import com.example.camply.settings.model.SettingsModel
+import com.example.camply.settings.view.SettingsView
 import com.example.camply.shared.navigation.controller.NavigationController
 import com.example.camply.shared.navigation.model.NavigationModel
 import com.example.camply.shared.navigation.model.Screen
@@ -96,6 +98,7 @@ import com.example.camply.user.model.AdminModel
 import com.example.camply.user.model.UserModel
 import com.example.camply.campsite.view.CampsiteFormView
 import com.example.camply.user.model.AdminUser
+import com.example.camply.user.model.User
 import com.example.camply.user.repository.UserRepository
 import com.example.camply.user.view.CampsiteListView
 import com.example.camply.user.view.UserProfileView
@@ -253,6 +256,7 @@ fun CamplyApp() {
     // Entrant lottery booking
     val lotteryBookingModel = remember { LotteryBookingModel() }
     val lotteryBookingController = remember { LotteryBookingController(lotteryBookingModel, campsiteRepository) }
+    val lotteryCampsiteChoiceView = remember { LotteryCampsiteChoiceView(lotteryBookingModel, lotteryBookingController) }
     var bookingRequest by remember { mutableStateOf<Lottery?>(null) }
 
     // Entrant active reservations
@@ -282,7 +286,9 @@ fun CamplyApp() {
             ownerReservationsController
         )
     }
-    val inboxView = remember { InboxView(FirestoreConversationRepository(), FirestoreRecipientNameRepository()) }
+    val conversationRepository = remember { FirestoreConversationRepository() }
+    val inboxView = remember { InboxView(conversationRepository, FirestoreRecipientNameRepository()) }
+    val messageLogView = remember { MessageLogView(conversationRepository, FirestoreRecipientNameRepository()) }
     var inboxReservationId by remember { mutableStateOf<String?>(null) }
 
     // Owner lottery waitlists and notifications to their entrants (US 02.09.01, US 02.10.01)
@@ -365,7 +371,7 @@ fun CamplyApp() {
     }
     val notificationsView = remember { NotificationsView(notificationsModel, notificationsController) }
 
-    // ▶ NEW: ratings/reviews repository (US 01.13.01, 01.13.02) and the entrant settings screen (US 01.11.01)
+    // ratings/reviews repository (US 01.13.01, 01.13.02) and the entrant settings screen (US 01.11.01)
     val feedbackRepository = remember { FirestoreFeedbackRepository() }
     val settingsModel = remember { SettingsModel() }
     val settingsView = remember { SettingsView(settingsModel, SettingsController(settingsModel)) }
@@ -498,7 +504,7 @@ fun CamplyApp() {
                                                 }
                                                 lotteryView.Display()
 
-                                                // ▶ NEW: ratings and reviews (US 01.13.01, 01.13.02)
+                                                // ratings and reviews (US 01.13.01, 01.13.02)
                                                 val feedbackModel = remember(campsite.id, currentUser.getUid()) {
                                                     CampsiteFeedbackModel()
                                                 }
@@ -508,7 +514,7 @@ fun CamplyApp() {
                                                         CampsiteFeedbackController(
                                                             feedbackModel,
                                                             feedbackRepository,
-                                                            // ▶ NEW: update the details header's average after a rating
+                                                            // update the details header's average after a rating
                                                             onRatingSaved = { campsiteDetailController.refreshCampsite(campsite.id) }
                                                         )
                                                     )
@@ -537,7 +543,16 @@ fun CamplyApp() {
 
                                 val campsite = lotteryBookingModel.campsite
 
-                                if (campsite == null) {
+                                if (lotteryBookingModel.isChoosingCampsite) {
+                                    // The winner picks which campsite of a multiple campsite lottery to book (US 01.04.02).
+                                    BackHandler { lotteryBookingController.clearBooking() }
+                                    lotteryCampsiteChoiceView.Display(
+                                        loadPhotoPreview = { campsiteId, photoId ->
+                                            campsiteRepository.getCampsitePreview(campsiteId, photoId)
+                                        },
+                                        onBack = { lotteryBookingController.clearBooking() }
+                                    )
+                                } else if (campsite == null) {
                                     Column {
                                         if (lotteryBookingModel.isLoading) {
                                             Text("Loading campsite...")
@@ -783,7 +798,7 @@ fun CamplyApp() {
                                 }
                             }
 
-                            // ▶ NEW: only entrants get the Settings entry point (US 01.11.01)
+                            // only entrants get the Settings entry point (US 01.11.01)
                             Screen.PROFILE -> userProfileView.Display(
                                 currentUser,
                                 userController,
@@ -806,6 +821,7 @@ fun CamplyApp() {
                                     null
                                 }
                             )
+
 
                             Screen.SETTINGS -> settingsView.Display(
                                 onBack = { navigationController.navigateTo(Screen.PROFILE) },
@@ -865,6 +881,10 @@ fun CamplyApp() {
                             }
 
                             Screen.INBOX -> {
+                                // Only an admin acting as admin sees the message log (US 03.12.01).
+                                if (activeRole == "admin" && currentUser is AdminUser) {
+                                    messageLogView.Display(currentUser.getUid())
+                                }
                                 val role = when (activeRole) {
                                     "owner" -> ConversationRole.OWNER
                                     "entrant" -> ConversationRole.ENTRANT

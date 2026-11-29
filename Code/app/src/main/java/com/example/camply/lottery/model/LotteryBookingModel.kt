@@ -8,7 +8,8 @@ import com.example.camply.campsite.model.DateRange
 
 /**
  * Stores the selected lottery and campsite for an entrant's booking.
- * US 01.04.01.
+ * When the lottery lists several campsites, the winner first chooses one of [campsiteChoices].
+ * US 01.04.01, US 01.04.02.
  */
 class LotteryBookingModel {
 
@@ -27,6 +28,14 @@ class LotteryBookingModel {
     var stayDates: DateRange? by mutableStateOf(null)
         private set
 
+    /** The campsites a winner can choose from when the lottery lists several (US 01.04.02). */
+    var campsiteChoices: List<Campsite> by mutableStateOf(emptyList())
+        private set
+
+    /** True while the winner still has to choose which campsite to book. */
+    val isChoosingCampsite: Boolean
+        get() = campsite == null && campsiteChoices.isNotEmpty()
+
     /**
      * Clears the previous selection while the campsite is being loaded.
      */
@@ -36,6 +45,7 @@ class LotteryBookingModel {
         isLoading = true
         errorMessage = null
         stayDates = null
+        campsiteChoices = emptyList()
     }
 
     /**
@@ -48,6 +58,7 @@ class LotteryBookingModel {
         lotteryId = lottery.id
         campsite = selectedCampsite
         stayDates = DateRange(lottery.lotteryStart, lottery.lotteryEnd)
+        campsiteChoices = emptyList()
         isLoading = false
         errorMessage = null
     }
@@ -63,6 +74,7 @@ class LotteryBookingModel {
         isLoading = false
         errorMessage = message
         stayDates = null
+        campsiteChoices = emptyList()
     }
 
     /**
@@ -74,5 +86,32 @@ class LotteryBookingModel {
         isLoading = false
         errorMessage = null
         stayDates = null
+        campsiteChoices = emptyList()
+    }
+
+    /**
+     * Stores the campsites of a multiple campsite lottery so the winner can choose one (US 01.04.02).
+     *
+     * @param lottery The selected winning lottery.
+     * @param campsites The lottery's campsites that still exist.
+     */
+    fun showCampsiteChoices(lottery: Lottery, campsites: List<Campsite>) {
+        lotteryId = lottery.id
+        campsite = null
+        campsiteChoices = campsites
+        stayDates = DateRange(lottery.lotteryStart, lottery.lotteryEnd)
+        isLoading = false
+        errorMessage = null
+    }
+
+    /**
+     * Stores the campsite the winner chose to book. Campsites that were not offered are ignored.
+     *
+     * @param chosen The campsite the winner selected.
+     */
+    fun chooseCampsite(chosen: Campsite) {
+        if (campsiteChoices.none { it.id == chosen.id }) return
+        campsite = chosen
+        campsiteChoices = emptyList()
     }
 }
