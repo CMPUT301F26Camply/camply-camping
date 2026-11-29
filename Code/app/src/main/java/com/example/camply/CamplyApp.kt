@@ -664,12 +664,18 @@ fun CamplyApp() {
                                         reservationBookingController.resetBooking()
                                         lotteryBookingController.clearBooking()
                                     }
+                                    val bookedRanges by produceState(emptyList<DateRange>(), campsite.id) {
+                                        value = reservationRepository.getReservationsForCampsite(campsite.id)
+                                            .filter { it.status == ReservationStatus.CONFIRMED }
+                                            .map { it.dates }
+                                    }
 
                                     reservationBookingView.Display(
                                         campsite = campsite,
                                         entrantId = currentUser.getUid(),
                                         lotteryId = lotteryBookingModel.lotteryId ?: "",
                                         lotteryStayDates = lotteryBookingModel.stayDates,
+                                        bookedRanges = bookedRanges,
                                         onBack = {
                                             reservationBookingController.resetBooking()
                                             lotteryBookingController.clearBooking()

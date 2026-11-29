@@ -62,6 +62,7 @@ class ReservationBookingView(
         entrantId: String,
         lotteryId: String,
         lotteryStayDates: DateRange?,
+        bookedRanges: List<DateRange> = emptyList(),
         onBack: () -> Unit
     ) {
         val scope = rememberCoroutineScope()
@@ -100,6 +101,15 @@ class ReservationBookingView(
                             "Lottery stay dates could not be loaded.",
                             color = CamplyPalette.Ink
                         )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text("Already reserved", color = CamplyPalette.Ink)
+                    if (bookedRanges.isEmpty()) {
+                        Text("No dates are booked yet.", color = CamplyPalette.Ink)
+                    } else {
+                        bookedRanges.sortedBy { it.from }.forEach {
+                            Text("${it.from} to ${it.to}", color = CamplyPalette.Ink)
+                        }
                     }
                 }
 
