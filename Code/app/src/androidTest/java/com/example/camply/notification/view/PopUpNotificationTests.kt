@@ -2,6 +2,7 @@ package com.example.camply.notification.controller
 
 import com.example.camply.notification.model.NewNotification
 import com.example.camply.notification.model.Notification
+import com.example.camply.notification.model.NotificationPreferenceModel
 import com.example.camply.notification.model.NotificationsModel
 import com.example.camply.notification.model.SendResult
 import com.example.camply.notification.repository.NotificationRepository
@@ -20,7 +21,16 @@ import org.junit.Test
 class DeviceNotificationsTest {
     private val userId = "entrant_1"
     private val repository = MockNotificationRepository()
-    private val controller = NotificationsController(NotificationsModel(), repository, NoRecipientNames)
+    private val preferences = NotificationPreferenceModel().apply {
+        showPreference(true)
+    }
+
+    private val controller = NotificationsController(
+        NotificationsModel(),
+        repository,
+        NoRecipientNames,
+        preferences = preferences
+    )
     private val shown = mutableListOf<Pair<String, String>>()
 
     /**

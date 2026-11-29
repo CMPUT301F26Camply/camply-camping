@@ -9,7 +9,7 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * Unit tests for the state held for the owner's lottery list and edit form.
+ * Unit tests for the state held for the owner's lottery list and associated campsites.
  */
 class UpdateLotteryModelTest {
     private lateinit var model: UpdateLotteryModel
@@ -60,28 +60,25 @@ class UpdateLotteryModelTest {
         assertFalse(model.isLoading)
     }
 
-    // Opening the form for a lottery clears an old error
+    /**
+     * Verifies that owned and contributed campsites are stored separately and combined
+     * for displaying lottery campsite names.
+     */
     @Test
-    fun startEditing_setsLotteryAndClearsError() {
-        model.showError("old error")
+    fun showLotteries_storesPartnerCampsites() {
+        val owned = Campsite(id = "site-1", name = "Pine Ridge")
+        val partner = Campsite(id = "site-2", name = "Lakeside")
 
-        model.startEditing(lottery("a", 1))
+        model.showLotteries(
+            listOf(lottery("a", 1)),
+            listOf(owned),
+            listOf(partner)
+        )
 
-        assertEquals("a", model.editingLottery?.id)
-        assertNull(model.errorMessage)
-    }
-
-    // A saved edit replaces only the matching lottery and closes the form
-    @Test
-    fun showUpdated_replacesOnlyTheEditedLotteryAndClosesForm() {
-        model.showLotteries(listOf(lottery("a", 1), lottery("b", 2)), emptyList())
-        model.startEditing(lottery("a", 1))
-
-        model.showUpdated(lottery("a", 7))
-
-        assertEquals(7, model.lotteries.first { it.id == "a" }.numberOfWinners)
-        assertEquals(2, model.lotteries.first { it.id == "b" }.numberOfWinners)
-        assertNull(model.editingLottery)
+        assertEquals(listOf(owned), model.ownedCampsites)
+        assertEquals(listOf(partner), model.partnerCampsites)
+        assertEquals(listOf(owned, partner), model.lotteryCampsites)
+        assertFalse(model.isLoading)
         assertNull(model.errorMessage)
     }
 }

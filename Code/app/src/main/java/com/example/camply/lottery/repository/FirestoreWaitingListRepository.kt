@@ -1,16 +1,14 @@
 package com.example.camply.lottery.repository
 
-import com.example.camply.lottery.model.WaitingList
-import com.example.camply.lottery.model.WaitingList.JoinResult
+import com.example.camply.lottery.model.ALBERTA
 import com.example.camply.lottery.model.Lottery
 import com.example.camply.lottery.model.LotteryStatus
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import java.util.TimeZone
+import com.example.camply.lottery.model.WaitingList
+import com.example.camply.lottery.model.WaitingList.JoinResult
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.DocumentSnapshot
+import java.time.LocalDate
 
 /**
  * Saves entries under lotteries/{lotteryId}/entries/{entrantId} (US 01.02.01).
@@ -20,9 +18,7 @@ import com.google.firebase.firestore.DocumentSnapshot
 class FirestoreWaitingListRepository(
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance(),
     private val today: () -> String = {
-        SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
-            timeZone = TimeZone.getTimeZone("UTC")
-        }.format(Date())
+        LocalDate.now(ALBERTA).toString()
     }
 ) : WaitingListRepository {
     override fun leave(

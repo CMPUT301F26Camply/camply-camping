@@ -1,4 +1,5 @@
 package com.example.camply.lottery.controller
+
 import android.util.Log.e
 import com.example.camply.lottery.repository.LotteryRepository
 import com.example.camply.lottery.model.Lottery
@@ -6,22 +7,26 @@ import com.example.camply.lottery.model.LotteryCreateModel
 import kotlin.coroutines.cancellation.CancellationException
 import com.example.camply.lottery.model.LotteryStatus
 import com.example.camply.campsite.model.CampsiteRepository
+import com.example.camply.lottery.model.ALBERTA
+import java.time.LocalDate
 
 /**
  * Turns the create-lottery form into one saved lottery.
  *
- * Loads the owner's campsites into the model, checks the typed fields,
- * and asks the repository to write the document.
+ * Loads the owner's campsites, delegates validation to the model and coordinates lottery
+ * creation and updates through the repository.
  * US 02.04.01, US 02.04.02, US 02.04.03, US 02.04.04, US 02.04.05, US 02.04.08.
  *
  * @param model the form state the view is showing
  * @param lotteryRepository where the finished lottery is saved
  * @param campsiteRepository where the owner's campsites are loaded from
+ * @param currentDate Provides the current Alberta calendar date.
  */
 class LotteryCreateController(
     private val model: LotteryCreateModel,
     private val lotteryRepository: LotteryRepository,
-    private val campsiteRepository: CampsiteRepository
+    private val campsiteRepository: CampsiteRepository,
+    private val currentDate: () -> LocalDate = { LocalDate.now(ALBERTA) }
 ) {
     /**
      * Loads campsites owned by this user so the form can list them.
@@ -51,110 +56,105 @@ class LotteryCreateController(
     fun onStayFrom(text: String) = model.updateStayFrom(text)
     /** @param text the last stay date winners may reserve, YYYY-MM-DD */
     fun onStayTo(text: String) = model.updateStayTo(text)
-    /** @param text the typed winner count. Digits only. */
+    /** @param text the typed winner count. */
     fun onWinnerCount(text: String) = model.updateWinnerCount(text)
     /** @param value whether other owners may add their campsites to this lottery. US 02.04.08. */
     fun onSharedChanged(value: Boolean) = model.updateShared(value)
-    /** Checks the form and saves one lottery for this owner.
-     *
-     * On bad input, stores an error on the model and does not write.
-     * On success, stores the new Firestore id on the model.
-     * Also stores the lottery stay window from the first page.*
-     * @param ownerId the Firebase uid stored on the lottery
-     */
-    suspend fun createLottery(ownerId: String) {
-        val campsiteIds = model.selectedCampsiteIds.toList()
-        val registrationStart = model.registrationStart.trim()
-        val registrationEnd = model.registrationEnd.trim()
-        val bookingStart = model.bookingStart.trim()
-        val bookingEnd = model.bookingEnd.trim()
-        val lotteryStart = model.stayFrom.trim()
-        val lotteryEnd = model.stayTo.trim()
-        val winners = model.winnerCount.toIntOrNull()
 
-        val error = when {
-            campsiteIds.isEmpty() || campsiteIds.any { id ->
-                model.ownedCampsites.none { it.id == id }
-            } ->
-                "Select your campsite(s)"
-            !isDateText(registrationStart) || !isDateText(registrationEnd) ->
-                "Enter the registration period as YYYY-MM-DD."
-            !isDateText(lotteryStart) || !isDateText(lotteryEnd) ->
-                "Enter the lottery range as YYYY-MM-DD."
-            lotteryEnd < lotteryStart ->
-                "Lottery end must be on or after the lottery start."
-            registrationEnd < registrationStart ->
-                "Registration end must be on or after the start."
-            !isDateText(bookingStart) || !isDateText(bookingEnd) ->
-                "Enter the booking period as YYYY-MM-DD."
-            bookingEnd < bookingStart ->
-                "Booking end must be on or after the start."
-            winners == null || winners < 1 -> "Winner count must be at least 1."
-            else -> null
-        }
-        if (error != null) {
-            model.showError(error)
+    /**
+     * Validates and saves the lottery form (US 02.04.01, US 02.04.06,
+     * US 02.04.07).
+     *
+     * Creates a new lottery or updates an existing lottery depending
+     * on the current form state. Validation errors and repository
+     * failures are displayed through the model.
+     *
+     * @param ownerId Firebase UID of the signed-in owner.
+     */
+    suspend fun saveLottery(ownerId: String) {
+        val errors = model.validationCheck(ownerId, currentDate())
+
+        if (errors.isNotEmpty()) {
+            model.showError(errors.joinToString("\n"))
             return
         }
 
-        val lottery = Lottery(
-            ownerId = ownerId,
-            campsiteIds = campsiteIds,
-            registrationStart = registrationStart,
-            registrationEnd = registrationEnd,
-            bookingStart = bookingStart,
-            bookingEnd = bookingEnd,
-            numberOfWinners = winners!!,
-            lotteryStart = lotteryStart,
-            lotteryEnd = lotteryEnd,
-            status = LotteryStatus.OPEN,
-            shared = model.shared,
-            participantOwnerIds = listOf(ownerId)
-        )
+        val lottery = model.toLottery(ownerId)
+        val isEditing = model.isEditing
 
         try {
             if (lotteryDatesExist(lottery)) {
                 model.showError("Lottery for these dates already exists")
                 return
             }
-            model.showSaved(lotteryRepository.create(lottery))
+
+            val savedId = if (isEditing) {
+                val original = checkNotNull(model.editingLottery)
+                lotteryRepository.updateLottery(lottery, original.campsiteIds)
+                lottery.id
+            } else {
+                lotteryRepository.create(lottery)
+            }
+
+            model.showSaved(savedId)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             model.showError(e.message ?: "Could not save the lottery.")
         }
     }
-    /**
-     * Checks that the text looks like YYYY-MM-DD.
-     *
-     * @param text the candidate date
-     * @return true when the year, month, and day are in range
-     */
-    private fun isDateText(text: String): Boolean {
-        val parts = text.split("-")
-        if (parts.size != 3 || parts[0].length != 4) return false
-        val year = parts[0].toIntOrNull() ?: return false
-        val month = parts[1].toIntOrNull() ?: return false
-        val day = parts[2].toIntOrNull() ?: return false
-        if (month !in 1..12) return false
-        val daysInMonth = when (month) {
-            2 -> if (year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)) 29 else 28
-            4, 6, 9, 11 -> 30
-            else -> 31
-        }
-        return day in 1..daysInMonth
-    }
 
     /**
-     * Checks whether an open lottery already lists one of this lottery's campsites for the same
-     * stay dates, using [Lottery.clashesWith].
+     * Saves the lottery through the existing creation screen.
+     * Retained for compatibility until the reusable form replaces it.
      *
-     * @param lottery the lottery about to be saved
-     * @return true when a duplicate listing exists
+     * @param ownerId Firebase UID of the signed-in owner.
+     */
+    suspend fun createLottery(ownerId: String) = saveLottery(ownerId)
+
+    /**
+     * Checks whether another open lottery lists any of the selected campsites for exactly the same stay dates.
+     *
+     * Excludes the lottery being edited from duplicate detection.
+     *
+     * @param lottery The proposed lottery to save.
+     * @return True if a duplicate lottery exists.
      */
     private suspend fun lotteryDatesExist(lottery: Lottery): Boolean =
-        lotteryRepository.getLotteries().any { lottery.clashesWith(it) }
+        lotteryRepository.getLotteries().any {
+            (lottery.id.isBlank() || it.id != lottery.id) && lottery.clashesWith(it)
+        }
 
+    /**
+     * Updates whether the lottery has a maximum waitlist capacity (US 02.04.07).
+     *
+     * @param value Whether the waitlist capacity is enabled.
+     */
+    fun onHasWaitlistCapacityChanged(value: Boolean) = model.updateHasWaitlistCapacity(value)
+
+    /**
+     * Updates the waitlist capacity entered in the form.
+     *
+     * @param text The maximum number of entrants entered by the owner.
+     */
+    fun onWaitlistCapacityChanged(text: String) = model.updateWaitlistCapacity(text)
+
+    /**
+     * Initializes the form for creating a lottery with optional preselected campsites.
+     *
+     * @param initialCampsiteIds Firestore document IDs of the campsites to preselect.
+     */
+    fun startCreation(initialCampsiteIds: List<String> = emptyList()) = model.startCreation(initialCampsiteIds)
+
+    /**
+     * Initializes the form with an existing lottery's settings (US 02.04.06).
+     *
+     * @param lottery The lottery to edit.
+     */
+    fun startEditing(lottery: Lottery) = model.startEditing(lottery)
+
+    /**
+     * Clears the form and restores its default creation state.
+     */
     fun resetForm() = model.reset()
-
 }

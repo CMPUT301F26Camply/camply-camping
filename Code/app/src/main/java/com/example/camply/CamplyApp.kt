@@ -449,7 +449,7 @@ fun CamplyApp() {
             }
 
             // The role being acted as decides the home screen, so an admin who also holds the
-// entrant or owner role lands on the right screen after switching roles.
+            // entrant or owner role lands on the right screen after switching roles.
             LaunchedEffect(activeRole, ownerController) {
                 when (activeRole) {
                     "owner" -> {
@@ -466,7 +466,7 @@ fun CamplyApp() {
                 }
             }
 
-// Close the QR scanner if the active role is not entrant (US 01.12.01)
+            // Close the QR scanner if the active role is not entrant (US 01.12.01)
             LaunchedEffect(activeRole) {
                 if (activeRole != "entrant") {
                     showQrScanner = false
@@ -474,20 +474,6 @@ fun CamplyApp() {
                 }
             }
 
-            LaunchedEffect(ownerController) {
-                if (ownerController != null) {
-                    navigationModel.navigateTo(Screen.CAMPSITE_LIST)
-                    ownerController.loadCampsite()
-                }
-            }
-            LaunchedEffect(currentUser) {
-                if (currentUser is AdminUser) {
-                    navigationModel.navigateTo(Screen.PANEL)
-                    adminController.loadOwners()
-                    adminController.loadCampsiteCounts()
-                    adminProfileController.loadProfiles()
-                }
-            }
             if (currentUser != null)
             {
                 DisposableEffect(currentUser.getUid(), activeRole) {
@@ -516,7 +502,7 @@ fun CamplyApp() {
 
                             Screen.BROWSE -> {
                                 val openId = selectedCampsiteId
-                                val isEntrant = currentUser.getRole() == "entrant"
+                                val isEntrant = activeRole == "entrant"
 
                                 if (showQrScanner && isEntrant) {
                                     // Canceled when the scanner leaves the screen, so a slow lookup
@@ -699,26 +685,36 @@ fun CamplyApp() {
                                     } else if (ownerShowLottery) {
                                         if (ownerEditingLottery) {
                                             BackHandler { ownerEditingLottery = false }
+
                                             lotteryCreateView.Display(
                                                 ownerId = currentUser.getUid(),
-                                                onDone = { ownerEditingLottery = false }
+                                                onDone = { ownerEditingLottery = false },
+                                                partnerCampsites = updateLotteryModel.partnerCampsites
                                             )
                                         } else if (ownerShowSharedLotteries) {
                                             BackHandler { ownerShowSharedLotteries = false }
+
                                             sharedLotteryView.Display(
                                                 ownerId = currentUser.getUid(),
                                                 onBack = { ownerShowSharedLotteries = false }
                                             )
                                         } else {
                                             BackHandler { ownerShowLottery = false }
+
                                             updateLotteryView.Display(
                                                 ownerId = currentUser.getUid(),
                                                 onAddLottery = {
-                                                    lotteryCreateController.resetForm()
+                                                    lotteryCreateController.startCreation()
                                                     ownerEditingLottery = true
                                                 },
                                                 onBack = { ownerShowLottery = false },
-                                                onOpenSharedLotteries = { ownerShowSharedLotteries = true }
+                                                onOpenSharedLotteries = {
+                                                    ownerShowSharedLotteries = true
+                                                },
+                                                onEditLottery = { lottery ->
+                                                    lotteryCreateController.startEditing(lottery)
+                                                    ownerEditingLottery = true
+                                                }
                                             )
                                         }
                                     } else if (ownerShowForm) {
@@ -846,8 +842,7 @@ fun CamplyApp() {
                                             },
                                             viewCampsite = { ownerDetailCampsiteId = it.id },
                                             lotteryRegistration = { campsite ->
-                                                lotteryCreateController.resetForm()
-                                                lotteryCreateController.onCampsiteSelected(campsite.id)
+                                                lotteryCreateController.startCreation(listOf(campsite.id))
                                                 ownerEditingLottery = true
                                                 ownerShowLottery = true
                                             },
