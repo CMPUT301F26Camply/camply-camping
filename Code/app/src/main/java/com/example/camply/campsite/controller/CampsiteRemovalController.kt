@@ -5,6 +5,9 @@ import com.example.camply.campsite.model.CampsiteRemovalModel
 import com.example.camply.campsite.model.CampsiteRemovalRepository
 import com.example.camply.campsite.model.CampsiteRepository
 import com.example.camply.lottery.model.Lottery
+import com.example.camply.notification.model.NewNotification
+import com.example.camply.notification.model.NotificationOrigin
+import com.example.camply.notification.model.NotificationType
 import com.example.camply.notification.service.NotificationService
 import com.example.camply.reservations.model.Reservation
 import com.example.camply.reservations.model.ReservationStatus
@@ -67,9 +70,38 @@ class CampsiteRemovalController(
         val lotteries = removalRepository.getLotteriesForCampsite(campsite.id)
         for (lottery in lotteries) {
             val entrantIds = removalRepository.getLotteryEntrantIds(lottery.id)
-            val remaining = lottery.campsiteIds.filter { it != campsite.id }
-            if (remaining.isEmpty()) {
+            val remainingIds = lottery.campsiteIds.filter { it != campsite.id }
+            val hostStillPresent = remainingIds.any { id ->
+                campsiteRepository.getCampsite(id)?.ownerId == lottery.ownerId
+            }
+            val cancelLottery = remainingIds.isEmpty() ||
+                    (campsite.ownerId == lottery.ownerId && !hostStillPresent)
+            if (cancelLottery) {
                 notifyLottery(entrantIds, lottery, campsite, cancelled = true)
+                if (campsite.ownerId.isNotBlank()) {
+                    for (otherId in remainingIds) {
+                        val other = campsiteRepository.getCampsite(otherId) ?: continue
+                        if (other.ownerId.isBlank() || other.ownerId == campsite.ownerId) continue
+                        try {
+                            notifications.send(
+                                NewNotification(
+                                    eventId = "lottery-cancelled-owner:${lottery.id}:owner:${other.ownerId}:campsite:${other.id}",
+                                    senderId = campsite.ownerId,
+                                    recipientId = other.ownerId,
+                                    origin = NotificationOrigin.SYSTEM,
+                                    type = NotificationType.CAMPSITE_REMOVED_FROM_LOTTERY,
+                                    title = "Campsite removed from lottery",
+                                    content = "${other.name} was removed because the lottery was cancelled.",
+                                    lotteryId = lottery.id
+                                )
+                            )
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            // One failed notice does not stop the removal.
+                        }
+                    }
+                }
                 removalRepository.deleteLottery(lottery.id)
             } else {
                 notifyLottery(entrantIds, lottery, campsite, cancelled = false)
@@ -77,7 +109,6 @@ class CampsiteRemovalController(
             }
         }
     }
-
     private suspend fun notifyLottery(
         entrantIds: List<String>,
         lottery: Lottery,
