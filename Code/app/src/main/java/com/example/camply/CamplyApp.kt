@@ -151,6 +151,10 @@ fun CamplyApp() {
     val campsiteDetailModel = remember { CampsiteDetailModel() }
     val campsiteDetailController = remember { CampsiteDetailController(campsiteDetailModel, campsiteRepository) }
     val campsiteDetailView = remember { CampsiteDetailView(campsiteDetailModel, campsiteDetailController) }
+    // QR code scanner for entrant US 01.12.01
+    var showQrScanner by remember { mutableStateOf(false) }
+    var qrScanError by remember { mutableStateOf<String?>(null) }
+    val qrScannerView = remember { QRcodeScannerView() }
 
     // Owner lottery registration (now editing enabled). US 02.04.01, US 02.04.02, 02.04.03, 02.04.04, 02.04.05, 02.04.06
     val lotteryCreateModel = remember { LotteryCreateModel() }
@@ -417,11 +421,49 @@ fun CamplyApp() {
 
                             Screen.BROWSE -> {
                                 val openId = selectedCampsiteId
-                                if (openId == null) {
+                                if (showQrScanner) {
+                                    BackHandler {
+                                        showQrScanner = false
+                                        qrScanError = null
+                                    }
+                                    qrScannerView.Display(
+                                        errorMessage = qrScanError,
+                                        onScanned = { text ->
+                                            val id = if (text.startsWith("camply://campsite/")) {
+                                                text.removePrefix("camply://campsite/")
+                                            } else {
+                                                ""
+                                            }
+                                            if (id.isBlank()) {
+                                                qrScanError = "This is not a Camply campsite QR code."
+                                            } else {
+                                                scope.launch {
+                                                    if (campsiteRepository.getCampsite(id) == null) {
+                                                        qrScanError = "This campsite could not be found."
+                                                    } else {
+                                                        qrScanError = null
+                                                        showQrScanner = false
+                                                        selectedCampsiteId = id
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        onDismissError = { qrScanError = null },
+                                        onBack = {
+                                            showQrScanner = false
+                                            qrScanError = null
+                                        }
+                                    )
+                                } else if (openId == null) {
                                     campsiteBrowseView.Display(
                                         onCampsiteClick = { selectedCampsiteId = it },
                                         loadPhotoPreview = { campsiteId, photoId ->
                                             campsiteRepository.getCampsitePreview(campsiteId, photoId)
+                                        },
+                                        onScanQrCode = if (currentUser.getRole() == "entrant") {
+                                            { showQrScanner = true }
+                                        } else {
+                                            null
                                         }
                                     )
                                 } else {

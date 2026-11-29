@@ -92,6 +92,7 @@ import kotlinx.coroutines.launch
 /**
  * Explore campsites screen: search with dropdown (US 01.01.01), filter panel (01.01.02),
  * filtered list (01.01.03) of summary cards (01.01.04).
+ * Added QR code scanner for the entrant US 01.12.01
  */
 class CampsiteBrowseView(
     private val model: CampsiteBrowseModel,
@@ -106,7 +107,8 @@ class CampsiteBrowseView(
      * @param onCampsiteClick Called with the campsite ID when a campsite is selected.
      * @param loadPhotoPreview Fetches the preview image bytes for a campsite ID and photo ID,
      * or returns null if unavailable.
-     * @param onScanQrCode Called when the QR scanner button is tapped. The button is hidden when this is null.
+     * @param onScanQrCode Called when the QR scanner button is tapped.
+     * The button is hidden when this is null (this is so that only Entrants gets this option).
      */
     @Composable
     fun Display(
