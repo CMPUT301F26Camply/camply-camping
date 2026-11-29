@@ -22,6 +22,7 @@ import com.example.camply.reservations.model.ReservationStatus
 import com.example.camply.reservations.repository.ReservationCancellationResult
 import com.example.camply.reservations.repository.ReservationRepository
 import com.example.camply.reservations.service.BookingService
+import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -40,14 +41,16 @@ class MultipleBookingControllerTest {
     private val pine = Campsite(id = "c1", name = "Pine Ridge", ownerId = "o1")
     private val lake = Campsite(id = "c2", name = "Lakeview", ownerId = "o2")
 
-    // The booking period is wide open so "today" always falls inside it.
+    // Stays run December 1-10, 2026. The booking period is set around the day the
+    // tests run, because the controller checks that "today" falls inside it.
+    private val today = LocalDate.now()
     private val lottery = Lottery(
         id = "l1",
         campsiteIds = listOf("c1", "c2"),
-        lotteryStart = "2027-07-01",
-        lotteryEnd = "2027-07-10",
-        bookingStart = "2000-01-01",
-        bookingEnd = "2999-12-31"
+        lotteryStart = "2026-12-01",
+        lotteryEnd = "2026-12-10",
+        bookingStart = today.minusMonths(1).toString(),
+        bookingEnd = today.plusMonths(1).toString()
     )
 
     private lateinit var lotteryModel: LotteryBookingModel
@@ -92,7 +95,7 @@ class MultipleBookingControllerTest {
         lotteryController.loadBooking(lottery)
         lotteryController.onCampsiteChosen(lake)
 
-        bookingController.checkDates(lake, DateRange("2027-07-02", "2027-07-04"), "l1")
+        bookingController.checkDates(lake, DateRange("2026-12-02", "2026-12-04"), "l1")
 
         assertTrue(bookingModel.datesValid)
         assertNull(bookingModel.errorMessage)
@@ -104,22 +107,22 @@ class MultipleBookingControllerTest {
         lotteryController.loadBooking(lottery)
         lotteryController.onCampsiteChosen(lake)
 
-        val id = bookingController.confirmReservation(lake, reservation("c2", "2027-07-02", "2027-07-04"))
+        val id = bookingController.confirmReservation(lake, reservation("c2", "2026-12-02", "2026-12-04"))
 
         assertNotNull(id)
         assertTrue(bookingModel.reservationConfirmed)
         assertEquals(1, reservations.saved.size)
         assertEquals("c2", reservations.saved.single().campsiteId)
-        assertEquals(DateRange("2027-07-02", "2027-07-04"), reservations.saved.single().dates)
+        assertEquals(DateRange("2026-12-02", "2026-12-04"), reservations.saved.single().dates)
         assertEquals(ReservationStatus.CONFIRMED, reservations.saved.single().status)
     }
 
     /** Checks that dates already booked at the chosen campsite are rejected. */
     @Test
     fun overlappingDatesAtChosenCampsite_areRejected() = runBlocking {
-        reservations.saved += existing("c2", "2027-07-03", "2027-07-05")
+        reservations.saved += existing("c2", "2026-12-03", "2026-12-05")
 
-        bookingController.checkDates(lake, DateRange("2027-07-04", "2027-07-06"), "l1")
+        bookingController.checkDates(lake, DateRange("2026-12-04", "2026-12-06"), "l1")
 
         assertFalse(bookingModel.datesValid)
         assertEquals("Selected dates overlap an existing reservation.", bookingModel.errorMessage)
@@ -128,9 +131,9 @@ class MultipleBookingControllerTest {
     /** Checks that a stay starting on the day another one ends still clashes. */
     @Test
     fun sharedBoundaryDay_isRejected() = runBlocking {
-        reservations.saved += existing("c2", "2027-07-03", "2027-07-05")
+        reservations.saved += existing("c2", "2026-12-03", "2026-12-05")
 
-        bookingController.checkDates(lake, DateRange("2027-07-05", "2027-07-07"), "l1")
+        bookingController.checkDates(lake, DateRange("2026-12-05", "2026-12-07"), "l1")
 
         assertFalse(bookingModel.datesValid)
     }
@@ -138,9 +141,9 @@ class MultipleBookingControllerTest {
     /** Checks that the same dates are free at a different campsite of the lottery. */
     @Test
     fun sameDatesAtOtherCampsite_areAvailable() = runBlocking {
-        reservations.saved += existing("c1", "2027-07-03", "2027-07-05")
+        reservations.saved += existing("c1", "2026-12-03", "2026-12-05")
 
-        bookingController.checkDates(lake, DateRange("2027-07-03", "2027-07-05"), "l1")
+        bookingController.checkDates(lake, DateRange("2026-12-03", "2026-12-05"), "l1")
 
         assertTrue(bookingModel.datesValid)
     }
@@ -148,9 +151,9 @@ class MultipleBookingControllerTest {
     /** Checks that a canceled reservation frees its dates. */
     @Test
     fun cancelledReservation_doesNotBlockDates() = runBlocking {
-        reservations.saved += existing("c2", "2027-07-03", "2027-07-05", ReservationStatus.CANCELLED)
+        reservations.saved += existing("c2", "2026-12-03", "2026-12-05", ReservationStatus.CANCELLED)
 
-        bookingController.checkDates(lake, DateRange("2027-07-03", "2027-07-05"), "l1")
+        bookingController.checkDates(lake, DateRange("2026-12-03", "2026-12-05"), "l1")
 
         assertTrue(bookingModel.datesValid)
     }
@@ -158,7 +161,7 @@ class MultipleBookingControllerTest {
     /** Checks that dates outside the lottery stay window are rejected. */
     @Test
     fun datesOutsideLotteryWindow_areRejected() = runBlocking {
-        bookingController.checkDates(lake, DateRange("2027-07-09", "2027-07-12"), "l1")
+        bookingController.checkDates(lake, DateRange("2026-12-09", "2026-12-12"), "l1")
 
         assertFalse(bookingModel.datesValid)
         assertEquals("Selected dates are outside the lottery stay period.", bookingModel.errorMessage)
@@ -169,7 +172,7 @@ class MultipleBookingControllerTest {
     fun campsiteNotInLottery_isRejected() = runBlocking {
         val other = Campsite(id = "zzz", name = "Elsewhere")
 
-        bookingController.checkDates(other, DateRange("2027-07-02", "2027-07-03"), "l1")
+        bookingController.checkDates(other, DateRange("2026-12-02", "2026-12-03"), "l1")
 
         assertEquals("This campsite is not part of the lottery.", bookingModel.errorMessage)
     }
@@ -177,9 +180,9 @@ class MultipleBookingControllerTest {
     /** Checks that confirming overlapping dates saves nothing. */
     @Test
     fun confirm_overlappingDates_savesNothing() = runBlocking {
-        reservations.saved += existing("c2", "2027-07-03", "2027-07-05")
+        reservations.saved += existing("c2", "2026-12-03", "2026-12-05")
 
-        val id = bookingController.confirmReservation(lake, reservation("c2", "2027-07-04", "2027-07-06"))
+        val id = bookingController.confirmReservation(lake, reservation("c2", "2026-12-04", "2026-12-06"))
 
         assertNull(id)
         assertFalse(bookingModel.reservationConfirmed)
@@ -191,7 +194,7 @@ class MultipleBookingControllerTest {
     fun confirm_withoutAcknowledgingRules_savesNothing() = runBlocking {
         val id = bookingController.confirmReservation(
             lake,
-            reservation("c2", "2027-07-02", "2027-07-04", rules = false)
+            reservation("c2", "2026-12-02", "2026-12-04", rules = false)
         )
 
         assertNull(id)
@@ -201,9 +204,9 @@ class MultipleBookingControllerTest {
     /** Checks that one winning opportunity cannot confirm a second reservation. */
     @Test
     fun secondConfirmWithSameWin_isRejected() = runBlocking {
-        bookingController.confirmReservation(lake, reservation("c2", "2027-07-02", "2027-07-03"))
+        bookingController.confirmReservation(lake, reservation("c2", "2026-12-02", "2026-12-03"))
 
-        val second = bookingController.confirmReservation(pine, reservation("c1", "2027-07-06", "2027-07-07"))
+        val second = bookingController.confirmReservation(pine, reservation("c1", "2026-12-06", "2026-12-07"))
 
         assertNull(second)
         assertEquals(
@@ -218,21 +221,22 @@ class MultipleBookingControllerTest {
     fun confirm_withoutWinningOpportunity_isRejected() = runBlocking {
         entries.entry = null
 
-        val id = bookingController.confirmReservation(lake, reservation("c2", "2027-07-02", "2027-07-04"))
+        val id = bookingController.confirmReservation(lake, reservation("c2", "2026-12-02", "2026-12-04"))
 
         assertNull(id)
         assertEquals("You do not have an available winning opportunity.", bookingModel.errorMessage)
         assertTrue(reservations.saved.isEmpty())
     }
+
     /** Checks that only confirmed stays at the campsite are shown as booked. */
     @Test
     fun loadBookedRanges_showsConfirmedStaysOnly() = runBlocking {
-        reservations.saved += existing("c2", "2027-07-03", "2027-07-05")
-        reservations.saved += existing("c2", "2027-07-07", "2027-07-08", ReservationStatus.CANCELLED)
+        reservations.saved += existing("c2", "2026-12-03", "2026-12-05")
+        reservations.saved += existing("c2", "2026-12-07", "2026-12-08", ReservationStatus.CANCELLED)
 
         bookingController.loadBookedRanges("c2")
 
-        assertEquals(listOf(DateRange("2027-07-03", "2027-07-05")), bookingModel.bookedRanges)
+        assertEquals(listOf(DateRange("2026-12-03", "2026-12-05")), bookingModel.bookedRanges)
         assertFalse(bookingModel.bookedRangesFailed)
     }
 
@@ -335,6 +339,7 @@ private class MockCampsites(private val campsites: List<Campsite>) : CampsiteRep
     override suspend fun getCampsitePhoto(campsiteId: String, photoId: String): ByteArray? = null
     override suspend fun deleteCampsite(id: String) {}
 }
+
 private class MockNotificationRepository : NotificationRepository {
     override suspend fun createIfAbsent(id: String, notification: NewNotification): SendResult =
         throw UnsupportedOperationException()
