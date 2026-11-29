@@ -57,6 +57,7 @@ import com.example.camply.messaging.view.InboxView
 import com.example.camply.messaging.view.MessageLogView
 import com.example.camply.notification.controller.NotificationsController
 import com.example.camply.notification.model.NotificationsModel
+import com.example.camply.notification.repository.FirestoreNotificationLogRepository
 import com.example.camply.notification.repository.FirestoreNotificationRepository
 import com.example.camply.notification.repository.FirestoreRecipientNameRepository
 import com.example.camply.notification.service.NotificationService
@@ -73,6 +74,13 @@ import com.example.camply.reservations.service.BookingService
 import com.example.camply.reservations.view.ActiveReservationsView
 import com.example.camply.reservations.view.OwnerReservationsView
 import com.example.camply.reservations.view.ReservationBookingView
+import com.example.camply.review.controller.CampsiteFeedbackController // ▶ NEW
+import com.example.camply.review.model.CampsiteFeedbackModel // ▶ NEW
+import com.example.camply.review.repository.FirestoreFeedbackRepository // ▶ NEW
+import com.example.camply.review.view.CampsiteFeedbackView // ▶ NEW
+import com.example.camply.settings.controller.SettingsController // ▶ NEW
+import com.example.camply.settings.model.SettingsModel // ▶ NEW
+import com.example.camply.settings.view.SettingsView // ▶ NEW
 import com.example.camply.shared.navigation.controller.NavigationController
 import com.example.camply.shared.navigation.model.NavigationModel
 import com.example.camply.shared.navigation.model.Screen
@@ -93,7 +101,25 @@ import com.example.camply.user.view.UserProfileView
 import com.example.camply.user.view.UserSignUpView
 import kotlinx.coroutines.launch
 import com.example.camply.user.controller.AdminController
+import com.example.camply.user.controller.AdminPanelController
+import com.example.camply.user.controller.AdminProfileController
+import com.example.camply.user.model.AdminPanelModel
+import com.example.camply.user.model.AdminProfileModel
 import com.example.camply.user.view.AdminCampsiteBrowseView
+import com.example.camply.user.view.AdminPanelView
+import com.example.camply.user.view.AdminProfileBrowseView
+import com.example.camply.lottery.controller.UpdateLotteryController
+import com.example.camply.lottery.model.UpdateLotteryModel
+import com.example.camply.lottery.view.UpdateLotteryView
+import com.example.camply.user.controller.AdminImageBrowseController
+import com.example.camply.user.controller.AdminImageRemovalController
+import com.example.camply.review.controller.AdminReviewController
+import com.example.camply.review.model.AdminReviewModel
+import com.example.camply.review.repository.FirestoreAdminReviewRepository
+import com.example.camply.review.view.AdminReviewsView
+import com.example.camply.user.repository.FirestoreAdminImageRepository
+import com.example.camply.user.model.AdminImageBrowseModel
+import com.example.camply.user.view.AdminImageBrowseView
 
 /**
  * Displays the Camply application and manages its startup screens
@@ -126,7 +152,7 @@ fun CamplyApp() {
     val campsiteDetailController = remember { CampsiteDetailController(campsiteDetailModel, campsiteRepository) }
     val campsiteDetailView = remember { CampsiteDetailView(campsiteDetailModel, campsiteDetailController) }
 
-    // Owner lottery registration. US 02.04.01, US 02.04.02, 02.04.03, 02.04.04, 02.04.05.
+    // Owner lottery registration (now editing enabled). US 02.04.01, US 02.04.02, 02.04.03, 02.04.04, 02.04.05, 02.04.06
     val lotteryCreateModel = remember { LotteryCreateModel() }
     val lotteryRepository = remember { FirestoreLotteryRepository() }
     val lotteryDrawService = remember {
@@ -141,6 +167,13 @@ fun CamplyApp() {
     val lotteryCreateView = remember {
         LotteryCreateView(lotteryCreateModel, lotteryCreateController)
     }
+
+    val updateLotteryModel = remember { UpdateLotteryModel() }
+    val updateLotteryController = remember {
+        UpdateLotteryController(updateLotteryModel, lotteryRepository, campsiteRepository)
+    }
+    val updateLotteryView = remember { UpdateLotteryView(updateLotteryModel, updateLotteryController) }
+    var ownerEditingLottery by remember { mutableStateOf(false) }
 
     // ID of the campsite currently open from the browse screen (null = show the list).
     var selectedCampsiteId by remember { mutableStateOf<String?>(null) }
@@ -213,14 +246,15 @@ fun CamplyApp() {
     val messageLogView = remember { MessageLogView(conversationRepository, FirestoreRecipientNameRepository()) }
     var inboxReservationId by remember { mutableStateOf<String?>(null) }
 
-    // Owner lottery waitlists (US 02.09.01)
+    // Owner lottery waitlists and notifications to their entrants (US 02.09.01, US 02.10.01)
     val ownerWaitlistModel = remember { OwnerWaitlistModel() }
     val ownerWaitlistController = remember {
         OwnerWaitlistController(
             ownerWaitlistModel,
             FirestoreOwnerWaitlistRepository(),
             campsiteRepository,
-            FirestoreRecipientNameRepository()
+            FirestoreRecipientNameRepository(),
+            notificationService
         )
     }
     val ownerWaitlistView = remember { OwnerWaitlistView(ownerWaitlistModel, ownerWaitlistController) }
@@ -236,23 +270,57 @@ fun CamplyApp() {
     var ownerSaving by remember { mutableStateOf(false) }
     // Which owner the admin opened, that owner's campsites, and a campsite opened from that list.
     // Separate from ownerDetailCampsiteId so an admin browsing someone else does not reuse the owner editor state.
-    var adminSelectedOwner by remember { mutableStateOf<User?>(null) }
-    var adminDetailCampsiteId by remember { mutableStateOf<String?>(null) }
     val adminModel = remember { AdminModel() }
     val adminController = remember {
         AdminController(adminModel, UserRepository(), campsiteRepository)
     }
+    //These are for the profile viewing
     val adminCampsiteBrowseView = remember { AdminCampsiteBrowseView() }
+    val adminProfileModel = remember { AdminProfileModel() }
+    val adminProfileController = remember {
+        AdminProfileController(adminProfileModel, UserRepository())
+    }
+    val adminPanelModel = remember { AdminPanelModel() }
+    val adminPanelController = remember { AdminPanelController(adminPanelModel) }
+    val adminPanelView = remember { AdminPanelView() }
+    val adminProfileBrowseView = remember { AdminProfileBrowseView() }
+
+    // Admin image browsing (US 03.06.01)
+    val adminImageBrowseModel = remember { AdminImageBrowseModel() }
+    val adminImageBrowseController = remember { AdminImageBrowseController( adminImageBrowseModel, UserRepository(),campsiteRepository) }
+    val adminImageBrowseView = remember { AdminImageBrowseView() }
+
+    // Admin image removal (US 03.03.01)
+    val adminImageRemovalController = remember {
+        AdminImageRemovalController(FirestoreAdminImageRepository())
+    }
+
+    // Admin review removal (US 03.10.01)
+    val adminReviewModel = remember { AdminReviewModel() }
+    val adminReviewsView = remember {
+        AdminReviewsView(
+            adminReviewModel,
+            AdminReviewController(adminReviewModel, FirestoreAdminReviewRepository())
+        )
+    }
+
     // Shared notifications
     val notificationsModel = remember { NotificationsModel() }
     val notificationsController = remember {
         NotificationsController(
             notificationsModel,
             FirestoreNotificationRepository(),
-            FirestoreRecipientNameRepository()
+            FirestoreRecipientNameRepository(),
+            FirestoreNotificationLogRepository()
         )
     }
     val notificationsView = remember { NotificationsView(notificationsModel, notificationsController) }
+
+    // ▶ NEW: ratings/reviews repository (US 01.13.01, 01.13.02) and the entrant settings screen (US 01.11.01)
+    val feedbackRepository = remember { FirestoreFeedbackRepository() }
+    val settingsModel = remember { SettingsModel() }
+    val settingsView = remember { SettingsView(settingsModel, SettingsController(settingsModel)) }
+
     // Check for an existing Firebase user or sign in anonymously
     LaunchedEffect(Unit) {
         userModel.initializeUser()
@@ -318,13 +386,12 @@ fun CamplyApp() {
                     ownerController.loadCampsite()
                 }
             }
-            // An admin is not a CampsiteOwnerUser, so the effect above does nothing for them.
-            // Open Campsites and load every user whose Firestore role is still "owner".
             LaunchedEffect(currentUser) {
                 if (currentUser is AdminUser) {
-                    navigationModel.navigateTo(Screen.CAMPSITE_LIST)
+                    navigationModel.navigateTo(Screen.PANEL)
                     adminController.loadOwners()
                     adminController.loadCampsiteCounts()
+                    adminProfileController.loadProfiles()
                 }
             }
             if (currentUser != null)
@@ -373,6 +440,27 @@ fun CamplyApp() {
                                                     CampsiteLotteryView(lotteryModel, CampsiteLotteryController(lotteryModel))
                                                 }
                                                 lotteryView.Display()
+
+                                                // ▶ NEW: ratings and reviews (US 01.13.01, 01.13.02)
+                                                val feedbackModel = remember(campsite.id, currentUser.getUid()) {
+                                                    CampsiteFeedbackModel()
+                                                }
+                                                val feedbackView = remember(feedbackModel) {
+                                                    CampsiteFeedbackView(
+                                                        feedbackModel,
+                                                        CampsiteFeedbackController(
+                                                            feedbackModel,
+                                                            feedbackRepository,
+                                                            // ▶ NEW: update the details header's average after a rating
+                                                            onRatingSaved = { campsiteDetailController.refreshCampsite(campsite.id) }
+                                                        )
+                                                    )
+                                                }
+                                                feedbackView.Display(
+                                                    campsite.id,
+                                                    currentUser.getUid(),
+                                                    currentUser.getProfile().getName()
+                                                )
                                             }
                                         },
                                         loadPhotoPreview = { campsiteId, photoId ->
@@ -451,26 +539,7 @@ fun CamplyApp() {
                             }
 
                             Screen.CAMPSITE_LIST -> {
-                                if (currentUser is AdminUser) {
-                                    adminCampsiteBrowseView.Display(
-                                        controller = adminController,
-                                        model = adminModel,
-                                        detailView = campsiteDetailView,
-                                        currentUserId = currentUser.getUid(),
-                                        selectedOwner = adminSelectedOwner,
-                                        detailCampsiteId = adminDetailCampsiteId,
-                                        onOwnerSelected = { adminSelectedOwner = it },
-                                        onCampsiteSelected = { adminDetailCampsiteId = it },
-                                        onBackFromCampsites = { adminSelectedOwner = null },
-                                        onBackFromDetails = { adminDetailCampsiteId = null },
-                                        loadPhotoPreview = { campsiteId, photoId ->
-                                            campsiteRepository.getCampsitePreview(campsiteId, photoId)
-                                        },
-                                        loadPhoto = { campsiteId, photoId ->
-                                            campsiteRepository.getCampsitePhoto(campsiteId, photoId)
-                                        }
-                                    )
-                                } else if (ownerController != null) {
+                                if (ownerController != null) {
                                     val detailId = ownerDetailCampsiteId
 
                                     if (ownerShowReservations) {
@@ -483,15 +552,24 @@ fun CamplyApp() {
                                             }
                                         )
                                     } else if (ownerShowLottery) {
-                                        BackHandler {
-                                            ownerShowLottery = false
+                                        if (ownerEditingLottery) {
+                                            BackHandler { ownerEditingLottery = false }
+                                            lotteryCreateView.Display(
+                                                ownerId = currentUser.getUid(),
+                                                onDone = { ownerEditingLottery = false }
+                                            )
+                                        } else {
+                                            BackHandler { ownerShowLottery = false }
+                                            updateLotteryView.Display(
+                                                ownerId = currentUser.getUid(),
+                                                onAddLottery = {
+                                                    lotteryCreateController.resetForm()
+                                                    ownerEditingLottery = true
+                                                },
+                                                onBack = { ownerShowLottery = false }
+                                            )
                                         }
-
-                                        lotteryCreateView.Display(
-                                            ownerId = currentUser.getUid(),
-                                            onDone = { ownerShowLottery = false }
-                                        )
-                                    } else if (ownerShowForm) {
+                                        } else if (ownerShowForm) {
                                         BackHandler(enabled = !ownerSaving) {
                                             ownerController.removeErrorsFromList()
                                             ownerShowForm = false
@@ -582,6 +660,7 @@ fun CamplyApp() {
                                         campsiteDetailView.Display(
                                             campsiteId = detailId,
                                             onBack = { ownerDetailCampsiteId = null },
+                                            showQRbutton = true,
                                             currentUserId = currentUser.getUid(),
                                             // Booked and available dates for this campsite (US 02.06.01)
                                             extraContent = { campsite ->
@@ -615,7 +694,9 @@ fun CamplyApp() {
                                             },
                                             viewCampsite = { ownerDetailCampsiteId = it.id },
                                             lotteryRegistration = { campsite ->
+                                                lotteryCreateController.resetForm()
                                                 lotteryCreateController.onCampsiteSelected(campsite.id)
+                                                ownerEditingLottery = true
                                                 ownerShowLottery = true
                                             },
                                             reservationList = { ownerShowReservations = true },
@@ -625,16 +706,64 @@ fun CamplyApp() {
                                                     campsiteId,
                                                     photoId
                                                 )
-                                            }
-
+                                            },
+                                            isLoadingCampsiteList = ownerController.loadingCheck,
+                                            loadingCampsiteListFailed = ownerController.loadingCampsiteListFailed,
+                                            onRetryLoadingCampsiteList = {
+                                                scope.launch {
+                                                    ownerController.loadCampsite()
+                                                }
+                                            },
                                         )
                                     }
                                 }
                             }
 
-                            Screen.WAIT_LIST -> ownerWaitlistView.Display(currentUser.getUid())
+                            // ▶ NEW: only entrants get the Settings entry point (US 01.11.01)
+                            Screen.PROFILE -> userProfileView.Display(
+                                currentUser,
+                                userController,
+                                onOpenSettings = if (currentUser.getRole() == "entrant") {
+                                    ({ navigationController.navigateTo(Screen.SETTINGS) })
+                                } else {
+                                    null
+                                }
+                            )
 
-                            Screen.PROFILE -> userProfileView.Display(currentUser, userController)
+                            // ▶ NEW
+                            Screen.SETTINGS -> settingsView.Display(
+                                onBack = { navigationController.navigateTo(Screen.PROFILE) }
+                            )
+
+                            Screen.WAIT_LIST -> ownerWaitlistView.Display(currentUser.getUid())
+                            Screen.PANEL -> {
+                                if (currentUser is AdminUser) {
+                                    adminPanelView.Display(
+                                        controller = adminPanelController,
+                                        model = adminPanelModel,
+                                        campsiteController = adminController,
+                                        campsiteModel = adminModel,
+                                        campsiteBrowseView = adminCampsiteBrowseView,
+                                        profileController = adminProfileController,
+                                        profileModel = adminProfileModel,
+                                        profileBrowseView = adminProfileBrowseView,
+                                        imageBrowseController = adminImageBrowseController,
+                                        imageBrowseModel = adminImageBrowseModel,
+                                        imageBrowseView = adminImageBrowseView,
+                                        detailView = campsiteDetailView,
+                                        currentUserId = currentUser.getUid(),
+                                        loadPhotoPreview = { campsiteId, photoId ->
+                                            campsiteRepository.getCampsitePreview(campsiteId, photoId)
+                                        },
+                                        loadPhoto = { campsiteId, photoId ->
+                                            campsiteRepository.getCampsitePhoto(campsiteId, photoId)
+                                        },
+                                        onRemoveCampsitePhoto = adminImageRemovalController::removeCampsitePhoto,
+                                        onRemoveProfileImage = adminImageRemovalController::removeProfileImage,
+                                        reviewsView = adminReviewsView
+                                    )
+                                }
+                            }
 
                             Screen.INBOX -> {
                                 if (currentUser is AdminUser) {
