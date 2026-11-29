@@ -1,7 +1,7 @@
 package com.example.camply.lottery.controller
 
 import com.example.camply.campsite.model.CampsiteRepository
-import com.example.camply.lottery.model.Lottery
+import com.example.camply.campsite.model.getCampsiteNames
 import com.example.camply.lottery.model.OwnerWaitlistLottery
 import com.example.camply.lottery.model.OwnerWaitlistModel
 import com.example.camply.lottery.model.WaitlistEntrant
@@ -45,7 +45,7 @@ class OwnerWaitlistController(
         try {
             val lotteries = waitlistRepository.getOwnerLotteries(ownerId)
                 .sortedByDescending { it.registrationStart }
-                .map { OwnerWaitlistLottery(it, findCampsiteNames(it)) }
+                .map { OwnerWaitlistLottery(it, campsiteRepository.getCampsiteNames(it.campsiteIds)) }
             model.showLotteries(lotteries)
         } catch (_: Exception) {
             model.showError("Could not load your lotteries.")
@@ -161,17 +161,6 @@ class OwnerWaitlistController(
 
     private fun waitlistTitle(item: OwnerWaitlistLottery): String =
         item.campsiteNames.joinToString(", ").ifEmpty { "Lottery" } + " waitlist update"
-
-    // A lottery can include several campsites. A failed lookup only skips that
-    // campsite's name, so the rest of the list still loads.
-    private suspend fun findCampsiteNames(lottery: Lottery): List<String> =
-        lottery.campsiteIds.mapNotNull { campsiteId ->
-            try {
-                campsiteRepository.getCampsite(campsiteId)?.name
-            } catch (_: Exception) {
-                null
-            }
-        }
 
     private suspend fun findEntrantName(entrant: WaitlistEntrant): String? =
         try {

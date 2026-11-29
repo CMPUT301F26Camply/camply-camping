@@ -45,6 +45,10 @@ class LotteryCreateModel {
     var winnerCount: String by mutableStateOf("1")
         private set
 
+    /** Whether other owners may add their own campsites to this lottery. US 02.04.08. */
+    var shared: Boolean by mutableStateOf(false)
+        private set
+
     /** Message shown when the form is incomplete or the save fails. */
     var errorMessage: String? by mutableStateOf(null)
         private set
@@ -93,6 +97,9 @@ class LotteryCreateModel {
      */
     fun updateWinnerCount(text: String) { winnerCount = text.filter(Char::isDigit) }
 
+    /** @param value whether other owners may add their campsites to the lottery */
+    fun updateShared(value: Boolean) { shared = value }
+
     /** @param message the reason the form cannot be saved */
     fun showError(message: String) { errorMessage = message }
 
@@ -109,6 +116,7 @@ class LotteryCreateModel {
         stayFrom = ""
         stayTo = ""
         winnerCount = "1"
+        shared = false
         errorMessage = null
         savedId = null
     }

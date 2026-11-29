@@ -16,12 +16,12 @@ import kotlin.coroutines.cancellation.CancellationException
  * @param model The model storing the section's state.
  * @param repository The repository used to read and write ratings and reviews.
  * @param onRatingSaved Called after a rating is saved, so other sections showing the campsite's
- * average (such as the details header) can refresh. Defaults to doing nothing. // ▶ NEW
+ * average (such as the details header) can refresh. Defaults to doing nothing.
  */
 class CampsiteFeedbackController(
     private val model: CampsiteFeedbackModel,
     private val repository: FeedbackRepository,
-    private val onRatingSaved: suspend () -> Unit = {} // ▶ NEW
+    private val onRatingSaved: suspend () -> Unit = {}
 ) {
 
     /**
@@ -61,7 +61,7 @@ class CampsiteFeedbackController(
         }
         submit(campsiteId, entrantId, "Rating saved.", "Could not save your rating.") {
             repository.saveRating(campsiteId, Rating(entrantId, value))
-            onRatingSaved() // ▶ NEW
+            onRatingSaved()
         }
     }
 

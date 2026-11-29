@@ -164,7 +164,7 @@ class OwnerController(
             latitude = latitude,
             longitude = longitude
         )
-        // ▶ NEW: the average comes from entrants' ratings, so an owner edit must not reset it.
+        //the average comes from entrants' ratings, so an owner edit must not reset it.
         edit.rating = existingSite.rating
 
         val problems = edit.validationCheck()
