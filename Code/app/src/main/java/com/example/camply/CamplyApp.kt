@@ -493,6 +493,7 @@ fun CamplyApp() {
                                         onScanned = { text ->
                                             qrScope.launch { qrScannerController.onQrCodeScanned(text) }
                                         },
+                                        onScanFailed = qrScannerController::onScanFailed,   // NEW
                                         onDismissError = qrScannerController::onErrorDismissed,
                                         onBack = closeScanner
                                     )

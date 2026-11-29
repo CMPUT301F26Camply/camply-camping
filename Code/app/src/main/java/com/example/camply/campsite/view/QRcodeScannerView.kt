@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import com.journeyapps.barcodescanner.CameraPreview
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -24,12 +25,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.camply.shared.view.CamplyScreen
 import com.example.camply.shared.view.CenteredMessage
 import com.example.camply.shared.view.PrimaryButton
@@ -62,7 +63,8 @@ class QRcodeScannerView {
         errorMessage: String?,
         onScanned: (String) -> Unit,
         onDismissError: () -> Unit,
-        onBack: () -> Unit
+        onBack: () -> Unit,
+        onScanFailed: (Throwable) -> Unit,
     ) {
         val context = LocalContext.current
         var hasPermission by remember {
@@ -88,6 +90,7 @@ class QRcodeScannerView {
                     isChecking = isChecking,
                     errorMessage = errorMessage,
                     onScanned = onScanned,
+                    onScanFailed = onScanFailed,
                     onDismissError = onDismissError
                 )
             } else {
@@ -104,13 +107,13 @@ class QRcodeScannerView {
             )
         }
     }
-
     @Composable
     private fun ScannerPreview(
         modifier: Modifier,
         isChecking: Boolean,
         errorMessage: String?,
         onScanned: (String) -> Unit,
+        onScanFailed: (Throwable) -> Unit,   // NEW
         onDismissError: () -> Unit
     ) {
         val lifecycleOwner = LocalLifecycleOwner.current
@@ -118,6 +121,7 @@ class QRcodeScannerView {
         var scanHandled by remember { mutableStateOf(false) }
         var isResumed by remember { mutableStateOf(false) }
         val currentOnScanned by rememberUpdatedState(onScanned)
+        val currentOnScanFailed by rememberUpdatedState(onScanFailed)
 
         // Only tracks whether the screen is in the foreground; never starts the camera itself.
         DisposableEffect(lifecycleOwner) {
