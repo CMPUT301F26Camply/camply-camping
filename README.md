@@ -32,6 +32,12 @@ This section documents the use of generative AI tools during the development of 
 - **Purpose:** Assisted with implementing category filtering on the owner campsite overview, matching reservation counts, and preserving filters through reservation navigation.
 - **Extent of Use:** Generated changes to the reservation controller, model, and Compose view, plus unit and UI tests for past reservations, empty categories, and navigation.
 
+#### Owner Reservations and Reservation Messaging
+
+- **Stories:** US 02.07.03, US 02.08.01, US 02.12.01, US 01.14.01, and US 03.12.01.
+- **Purpose:** Used OpenAI Codex in November 2026 to support owner reservation filtering and rejection, two-way reservation messaging, and read-only admin message logs.
+- **Extent of Use:** Assisted with Kotlin controllers, models, repositories, and Compose views, Firestore rules for message access, and unit and UI tests. The cancelled-reservation story reused the reservation category filters, with dedicated UI coverage.
+
 **Contributor:** Filip Kosmajac (`fkosmajac`)  
 **AI Provider:** OpenAI  
 **Tool:** ChatGPT 6  

@@ -92,6 +92,9 @@ class AdminPanelView {
         currentUserId: String,
         loadPhotoPreview: suspend (String, String) -> ByteArray?,
         loadPhoto: suspend (String, String) -> ByteArray?,
+        onRemoveCampsite: (suspend (String) -> String?)? = null,
+        onRemoveProfile: (suspend (User) -> String?)? = null,
+
         onRemoveCampsitePhoto: suspend (Campsite, String) -> ImageRemovalResult,
         onRemoveProfileImage: suspend (User) -> ImageRemovalResult,
         reviewsView: AdminReviewsView
@@ -125,8 +128,8 @@ class AdminPanelView {
                     selectedProfile = model.selectedProfile,
                     onProfileSelected = { controller.selectProfile(it) },
                     onBack = { controller.backFromProfile() },
-                    onBackFromList = { controller.backToMenu() }
-
+                    onBackFromList = { controller.backToMenu() },
+                    onRemoveProfile = onRemoveProfile
                 )
             }
 
@@ -148,6 +151,7 @@ class AdminPanelView {
                     loadPhotoPreview = loadPhotoPreview,
                     loadPhoto = loadPhoto,
                     onBackFromOwners = { controller.backToMenu() },
+                    onRemoveCampsite = onRemoveCampsite,
                     detailExtraContent = { campsite -> reviewsView.Display(campsite.id) }
                 )
             }
