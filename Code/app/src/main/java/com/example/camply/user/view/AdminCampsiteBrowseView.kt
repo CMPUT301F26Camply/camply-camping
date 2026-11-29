@@ -3,6 +3,7 @@ package com.example.camply.user.view
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
+import com.example.camply.campsite.model.Campsite
 import com.example.camply.campsite.view.CampsiteDetailView
 import com.example.camply.user.controller.AdminController
 import com.example.camply.user.model.AdminModel
@@ -34,6 +35,7 @@ class AdminCampsiteBrowseView {
      * @param loadPhotoPreview Loads a small campsite photo.
      * @param loadPhoto Loads a full campsite photo.
      * @param onRemoveCampsite Passed to campsite details. The trash icon calls it with the open campsite id.
+     * @param detailExtraContent Extra admin content shown on the campsite details page.
      */
     @Composable
     fun Display(
@@ -50,8 +52,9 @@ class AdminCampsiteBrowseView {
         loadPhotoPreview: suspend (String, String) -> ByteArray?,
         loadPhoto: suspend (String, String) -> ByteArray?,
         onBackFromOwners: () -> Unit,
-        onRemoveCampsite: (suspend (String) -> String?)? = null
+        onRemoveCampsite: (suspend (String) -> String?)? = null,
 
+        detailExtraContent: @Composable (Campsite) -> Unit = {}
     ) {
         val scope = rememberCoroutineScope()
 
@@ -64,6 +67,7 @@ class AdminCampsiteBrowseView {
                     onBack = onBackFromDetails,
                     currentUserId = currentUserId,
                     onEdit = null,
+                    extraContent = detailExtraContent,
                     loadPhotoPreview = loadPhotoPreview,
                     loadPhoto = loadPhoto
                 )
