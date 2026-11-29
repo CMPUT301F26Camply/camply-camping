@@ -73,6 +73,13 @@ import com.example.camply.reservations.service.BookingService
 import com.example.camply.reservations.view.ActiveReservationsView
 import com.example.camply.reservations.view.OwnerReservationsView
 import com.example.camply.reservations.view.ReservationBookingView
+import com.example.camply.review.controller.CampsiteFeedbackController // ▶ NEW
+import com.example.camply.review.model.CampsiteFeedbackModel // ▶ NEW
+import com.example.camply.review.repository.FirestoreFeedbackRepository // ▶ NEW
+import com.example.camply.review.view.CampsiteFeedbackView // ▶ NEW
+import com.example.camply.settings.controller.SettingsController // ▶ NEW
+import com.example.camply.settings.model.SettingsModel // ▶ NEW
+import com.example.camply.settings.view.SettingsView // ▶ NEW
 import com.example.camply.shared.navigation.controller.NavigationController
 import com.example.camply.shared.navigation.model.NavigationModel
 import com.example.camply.shared.navigation.model.Screen
@@ -103,6 +110,15 @@ import com.example.camply.user.view.AdminProfileBrowseView
 import com.example.camply.lottery.controller.UpdateLotteryController
 import com.example.camply.lottery.model.UpdateLotteryModel
 import com.example.camply.lottery.view.UpdateLotteryView
+import com.example.camply.user.controller.AdminImageBrowseController
+import com.example.camply.user.controller.AdminImageRemovalController
+import com.example.camply.review.controller.AdminReviewController
+import com.example.camply.review.model.AdminReviewModel
+import com.example.camply.review.repository.FirestoreAdminReviewRepository
+import com.example.camply.review.view.AdminReviewsView
+import com.example.camply.user.repository.FirestoreAdminImageRepository
+import com.example.camply.user.model.AdminImageBrowseModel
+import com.example.camply.user.view.AdminImageBrowseView
 import com.example.camply.campsite.view.QRcodeScannerView
 
 /**
@@ -266,6 +282,26 @@ fun CamplyApp() {
     val adminPanelController = remember { AdminPanelController(adminPanelModel) }
     val adminPanelView = remember { AdminPanelView() }
     val adminProfileBrowseView = remember { AdminProfileBrowseView() }
+
+    // Admin image browsing (US 03.06.01)
+    val adminImageBrowseModel = remember { AdminImageBrowseModel() }
+    val adminImageBrowseController = remember { AdminImageBrowseController( adminImageBrowseModel, UserRepository(),campsiteRepository) }
+    val adminImageBrowseView = remember { AdminImageBrowseView() }
+
+    // Admin image removal (US 03.03.01)
+    val adminImageRemovalController = remember {
+        AdminImageRemovalController(FirestoreAdminImageRepository())
+    }
+
+    // Admin review removal (US 03.10.01)
+    val adminReviewModel = remember { AdminReviewModel() }
+    val adminReviewsView = remember {
+        AdminReviewsView(
+            adminReviewModel,
+            AdminReviewController(adminReviewModel, FirestoreAdminReviewRepository())
+        )
+    }
+
     // Shared notifications
     val notificationsModel = remember { NotificationsModel() }
     val notificationsController = remember {
@@ -277,6 +313,12 @@ fun CamplyApp() {
         )
     }
     val notificationsView = remember { NotificationsView(notificationsModel, notificationsController) }
+
+    // ▶ NEW: ratings/reviews repository (US 01.13.01, 01.13.02) and the entrant settings screen (US 01.11.01)
+    val feedbackRepository = remember { FirestoreFeedbackRepository() }
+    val settingsModel = remember { SettingsModel() }
+    val settingsView = remember { SettingsView(settingsModel, SettingsController(settingsModel)) }
+
     // Check for an existing Firebase user or sign in anonymously
     LaunchedEffect(Unit) {
         userModel.initializeUser()
@@ -396,6 +438,27 @@ fun CamplyApp() {
                                                     CampsiteLotteryView(lotteryModel, CampsiteLotteryController(lotteryModel))
                                                 }
                                                 lotteryView.Display()
+
+                                                // ▶ NEW: ratings and reviews (US 01.13.01, 01.13.02)
+                                                val feedbackModel = remember(campsite.id, currentUser.getUid()) {
+                                                    CampsiteFeedbackModel()
+                                                }
+                                                val feedbackView = remember(feedbackModel) {
+                                                    CampsiteFeedbackView(
+                                                        feedbackModel,
+                                                        CampsiteFeedbackController(
+                                                            feedbackModel,
+                                                            feedbackRepository,
+                                                            // ▶ NEW: update the details header's average after a rating
+                                                            onRatingSaved = { campsiteDetailController.refreshCampsite(campsite.id) }
+                                                        )
+                                                    )
+                                                }
+                                                feedbackView.Display(
+                                                    campsite.id,
+                                                    currentUser.getUid(),
+                                                    currentUser.getProfile().getName()
+                                                )
                                             }
                                         },
                                         loadPhotoPreview = { campsiteId, photoId ->
@@ -641,12 +704,34 @@ fun CamplyApp() {
                                                     campsiteId,
                                                     photoId
                                                 )
-                                            }
-
+                                            },
+                                            isLoadingCampsiteList = ownerController.loadingCheck,
+                                            loadingCampsiteListFailed = ownerController.loadingCampsiteListFailed,
+                                            onRetryLoadingCampsiteList = {
+                                                scope.launch {
+                                                    ownerController.loadCampsite()
+                                                }
+                                            },
                                         )
                                     }
                                 }
                             }
+
+                            // ▶ NEW: only entrants get the Settings entry point (US 01.11.01)
+                            Screen.PROFILE -> userProfileView.Display(
+                                currentUser,
+                                userController,
+                                onOpenSettings = if (currentUser.getRole() == "entrant") {
+                                    ({ navigationController.navigateTo(Screen.SETTINGS) })
+                                } else {
+                                    null
+                                }
+                            )
+
+                            // ▶ NEW
+                            Screen.SETTINGS -> settingsView.Display(
+                                onBack = { navigationController.navigateTo(Screen.PROFILE) }
+                            )
 
                             Screen.WAIT_LIST -> ownerWaitlistView.Display(currentUser.getUid())
                             Screen.PANEL -> {
@@ -660,6 +745,9 @@ fun CamplyApp() {
                                         profileController = adminProfileController,
                                         profileModel = adminProfileModel,
                                         profileBrowseView = adminProfileBrowseView,
+                                        imageBrowseController = adminImageBrowseController,
+                                        imageBrowseModel = adminImageBrowseModel,
+                                        imageBrowseView = adminImageBrowseView,
                                         detailView = campsiteDetailView,
                                         currentUserId = currentUser.getUid(),
                                         loadPhotoPreview = { campsiteId, photoId ->
@@ -667,11 +755,13 @@ fun CamplyApp() {
                                         },
                                         loadPhoto = { campsiteId, photoId ->
                                             campsiteRepository.getCampsitePhoto(campsiteId, photoId)
-                                        }
+                                        },
+                                        onRemoveCampsitePhoto = adminImageRemovalController::removeCampsitePhoto,
+                                        onRemoveProfileImage = adminImageRemovalController::removeProfileImage,
+                                        reviewsView = adminReviewsView
                                     )
                                 }
                             }
-                            Screen.PROFILE -> userProfileView.Display(currentUser, userController)
 
                             Screen.INBOX -> {
                                 val role = when (currentUser.getRole()) {
