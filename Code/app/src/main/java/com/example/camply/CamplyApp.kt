@@ -103,6 +103,7 @@ import com.example.camply.user.view.AdminProfileBrowseView
 import com.example.camply.lottery.controller.UpdateLotteryController
 import com.example.camply.lottery.model.UpdateLotteryModel
 import com.example.camply.lottery.view.UpdateLotteryView
+import com.example.camply.campsite.view.QRcodeScannerView
 
 /**
  * Displays the Camply application and manages its startup screens
