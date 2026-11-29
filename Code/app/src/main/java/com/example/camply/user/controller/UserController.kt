@@ -119,25 +119,20 @@ class UserController(private val userModel: UserModel) {
      */
     fun clearProfileImageStatus() = userModel.clearProfileImageStatus()
 
-    // US 03.11.01: an admin profile can also act as an entrant and/or campsite owner
+    // US 03.11.01: an admin profile can also be an entrant and/or campsite owner at the same time
 
     /**
-     * Returns the role the user is currently acting as.
-     */
-    fun getActiveRole(): String? = userModel.getActiveRole()
-
-    /**
-     * Returns every role the current user can act as.
+     * Returns every role the current user holds, starting with the account's own role.
      */
     fun getAvailableRoles(): List<String> = userModel.availableRoles
 
     /**
-     * Switches the role the user is acting as.
+     * Checks whether the current user holds [role].
      *
-     * @param role one of the available roles
-     * @return true if the role was switched
+     * @param role the role to check, such as "entrant" or "owner"
+     * @return true if the current user holds [role]
      */
-    fun switchRole(role: String): Boolean = userModel.switchRole(role)
+    fun hasRole(role: String): Boolean = userModel.hasRole(role)
 
     /**
      * Grants or removes an additional role on the current admin profile.

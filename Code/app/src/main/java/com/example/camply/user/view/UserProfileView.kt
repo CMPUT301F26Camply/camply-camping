@@ -70,7 +70,7 @@ import kotlinx.coroutines.withContext
  * Displays and edits the current user's profile and profile image.
  *
  * Supports personal information updates (US 01.07.03), profile image management (US 01.08.02)
- * and, for admin profiles, choosing the roles to act as (US 03.11.01).
+ * and, for admin profiles, choosing the extra roles it holds (US 03.11.01).
  */
 class UserProfileView {
 
@@ -406,7 +406,7 @@ class UserProfileView {
                         )
                     }
 
-                    // US 03.11.01: admin profiles choose and switch the role they act as.
+                    // US 03.11.01: admin profiles tick the extra roles they hold at the same time.
                     roleSettingsView.Display(user, userController)
                 }
 

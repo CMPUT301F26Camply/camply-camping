@@ -305,6 +305,9 @@ fun CamplyApp() {
     val inboxView = remember { InboxView(conversationRepository, FirestoreRecipientNameRepository()) }
     val messageLogView = remember { MessageLogView(conversationRepository, FirestoreRecipientNameRepository()) }
     var inboxReservationId by remember { mutableStateOf<String?>(null) }
+    // The side of the conversation an opened reservation thread is for. An admin who is also an owner
+    // (US 03.11.01) opens owner threads from the Campsites screen while their Inbox stays the message log.
+    var inboxRole by remember { mutableStateOf<ConversationRole?>(null) }
 
     // Owner lottery waitlists and notifications to their entrants (US 02.09.01, US 02.10.01)
     val ownerWaitlistModel = remember { OwnerWaitlistModel() }
@@ -413,7 +416,10 @@ fun CamplyApp() {
     val currentScreen = navigationModel.getCurrentScreen()
 
     LaunchedEffect(currentScreen) {
-        if (currentScreen != Screen.INBOX) inboxReservationId = null
+        if (currentScreen != Screen.INBOX) {
+            inboxReservationId = null
+            inboxRole = null
+        }
         if (currentScreen != Screen.LOTTERIES) {
             reservationBookingController.resetBooking()
             lotteryBookingController.clearBooking()
@@ -457,23 +463,23 @@ fun CamplyApp() {
 
         "ready" -> {
             val currentUser = userModel.getCurrentUser()
-            // The role being acted as (US 03.11.01). An admin may also act as an entrant or owner.
-            val activeRole = userModel.getActiveRole().orEmpty()
-            android.util.Log.d("Camply", "startup=${userModel.getStartupState()} user=$currentUser role=${currentUser?.getRole()} isOwner=${currentUser is CampsiteOwnerUser}")
-            val owner = if (activeRole == "owner") currentUser?.asCampsiteOwner() else null
+            // The account's own role, plus every role it holds at once (US 03.11.01). An admin who
+            // also holds the entrant and/or owner role gets those roles' screens alongside the admin ones.
+            val accountRole = currentUser?.getRole().orEmpty()
+            val roles = userModel.availableRoles
+            val isEntrant = userModel.hasRole("entrant")
+            android.util.Log.d("Camply", "startup=${userModel.getStartupState()} user=$currentUser roles=$roles isOwner=${currentUser is CampsiteOwnerUser}")
+            val owner = if (userModel.hasRole("owner")) currentUser?.asCampsiteOwner() else null
             val scope = rememberCoroutineScope()
             val ownerController = remember(owner) {
                 owner?.let { OwnerController(it, campsiteRepository) }
             }
 
-            // The role being acted as decides the home screen, so an admin who also holds the
-            // entrant or owner role lands on the right screen after switching roles.
-            LaunchedEffect(activeRole, ownerController) {
-                when (activeRole) {
-                    "owner" -> {
-                        navigationModel.navigateTo(Screen.CAMPSITE_LIST)
-                        ownerController?.loadCampsite()
-                    }
+            // The account's own role decides the home screen. Ticking an extra role on the Profile
+            // screen only adds that role's screen to the navbar, so the admin stays where they are.
+            LaunchedEffect(accountRole) {
+                when (accountRole) {
+                    "owner" -> navigationModel.navigateTo(Screen.CAMPSITE_LIST)
                     "admin" -> {
                         navigationModel.navigateTo(Screen.PANEL)
                         adminController.loadOwners()
@@ -484,9 +490,14 @@ fun CamplyApp() {
                 }
             }
 
-            // Close the QR scanner if the active role is not entrant (US 01.12.01)
-            LaunchedEffect(activeRole) {
-                if (activeRole != "entrant") {
+            // Loads the owner's campsites whenever the owner role is held, including when an admin ticks it.
+            LaunchedEffect(ownerController) {
+                ownerController?.loadCampsite()
+            }
+
+            // Close the QR scanner if the user does not hold the entrant role (US 01.12.01)
+            LaunchedEffect(isEntrant) {
+                if (!isEntrant) {
                     showQrScanner = false
                     qrScannerModel.reset()
                 }
@@ -494,8 +505,8 @@ fun CamplyApp() {
 
             if (currentUser != null)
             {
-                DisposableEffect(currentUser.getUid(), activeRole) {
-                    notificationsController.startObserving(currentUser.getUid(), activeRole)
+                DisposableEffect(currentUser.getUid(), accountRole) {
+                    notificationsController.startObserving(currentUser.getUid(), accountRole)
                     onDispose { notificationsController.stopObserving() }
                 }
                 LaunchedEffect(currentUser.getUid()) {
@@ -506,7 +517,7 @@ fun CamplyApp() {
                     modifier = Modifier.fillMaxSize(),
                     bottomBar = {
                         if (navigationModel.getShowNavBar()) {
-                            bottomNavBar.Display(activeRole, notificationsModel.hasUnread)
+                            bottomNavBar.Display(roles, notificationsModel.hasUnread)
                         }
                     }
                 ) { innerPadding ->
@@ -520,7 +531,6 @@ fun CamplyApp() {
 
                             Screen.BROWSE -> {
                                 val openId = selectedCampsiteId
-                                val isEntrant = activeRole == "entrant"
 
                                 if (showQrScanner && isEntrant) {
                                     // Canceled when the scanner leaves the screen, so a slow lookup
@@ -572,7 +582,7 @@ fun CamplyApp() {
                                         campsiteId = openId,
                                         onBack = { selectedCampsiteId = null },
                                         extraContent = { campsite ->
-                                            if (activeRole == "entrant") {
+                                            if (isEntrant) {
                                                 val lotteryModel = remember(campsite.id, currentUser.getUid()) {
                                                     CampsiteLotteryModel(waitingListRepository, campsite.id, currentUser.getUid())
                                                 }
@@ -684,6 +694,7 @@ fun CamplyApp() {
 
                             Screen.RESERVATIONS -> activeReservationsView.Display(currentUser.getUid()) { reservationId ->
                                 inboxReservationId = reservationId
+                                inboxRole = ConversationRole.ENTRANT
                                 navigationModel.navigateTo(Screen.INBOX)
                             }
 
@@ -697,6 +708,7 @@ fun CamplyApp() {
                                             onBack = { ownerShowReservations = false },
                                             onMessageEntrant = { reservationId ->
                                                 inboxReservationId = reservationId
+                                                inboxRole = ConversationRole.OWNER
                                                 navigationModel.navigateTo(Screen.INBOX)
                                             }
                                         )
@@ -888,7 +900,7 @@ fun CamplyApp() {
                             Screen.PROFILE -> userProfileView.Display(
                                 currentUser,
                                 userController,
-                                onOpenSettings = if (activeRole == "entrant") {
+                                onOpenSettings = if (isEntrant) {
                                     ({ navigationController.navigateTo(Screen.SETTINGS) })
                                 } else {
                                     null
@@ -968,14 +980,15 @@ fun CamplyApp() {
                             }
 
                             Screen.INBOX -> {
-                                // Only an admin acting as admin sees the message log (US 03.12.01).
-                                if (activeRole == "admin" && currentUser is AdminUser) {
-                                    messageLogView.Display(currentUser.getUid())
-                                }
-                                val role = when (activeRole) {
+                                // A reservation thread opens on the side it was opened from; otherwise the
+                                // account's own role decides. An admin's Inbox is the message log (US 03.12.01).
+                                val role = inboxRole ?: when (accountRole) {
                                     "owner" -> ConversationRole.OWNER
                                     "entrant" -> ConversationRole.ENTRANT
                                     else -> null
+                                }
+                                if (role == null && currentUser is AdminUser) {
+                                    messageLogView.Display(currentUser.getUid())
                                 }
                                 if (role != null) {
                                     inboxView.Display(currentUser.getUid(), role, inboxReservationId) {
@@ -988,7 +1001,7 @@ fun CamplyApp() {
                             }
 
                             Screen.NOTIFICATIONS -> notificationsView.Display(
-                                currentUser.getUid(), activeRole, manageObservation = false
+                                currentUser.getUid(), accountRole, manageObservation = false
                             )
 
                             else -> Text("Screen still needs to be implemented...")
