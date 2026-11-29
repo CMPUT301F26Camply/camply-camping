@@ -126,6 +126,10 @@ import com.example.camply.review.controller.AdminReviewController
 import com.example.camply.review.model.AdminReviewModel
 import com.example.camply.review.repository.FirestoreAdminReviewRepository
 import com.example.camply.review.view.AdminReviewsView
+import com.example.camply.review.controller.AdminRatingController
+import com.example.camply.review.model.AdminRatingModel
+import com.example.camply.review.repository.FirestoreAdminRatingRepository
+import com.example.camply.review.view.AdminRatingsView
 import com.example.camply.user.repository.FirestoreAdminImageRepository
 import com.example.camply.user.model.AdminImageBrowseModel
 import com.example.camply.user.view.AdminImageBrowseView
@@ -366,6 +370,20 @@ fun CamplyApp() {
         AdminReviewsView(
             adminReviewModel,
             AdminReviewController(adminReviewModel, FirestoreAdminReviewRepository())
+        )
+    }
+
+    // Admin rating removal (US 03.09.01). Refreshes the details header's average after a removal.
+    val adminRatingModel = remember { AdminRatingModel() }
+    val adminRatingsView = remember {
+        AdminRatingsView(
+            adminRatingModel,
+            AdminRatingController(
+                adminRatingModel,
+                FirestoreAdminRatingRepository(),
+                FirestoreRecipientNameRepository(),
+                onRatingRemoved = { campsiteDetailController.refreshCampsite(it) }
+            )
         )
     }
 
@@ -948,7 +966,8 @@ fun CamplyApp() {
                                         },
                                         onRemoveCampsitePhoto = adminImageRemovalController::removeCampsitePhoto,
                                         onRemoveProfileImage = adminImageRemovalController::removeProfileImage,
-                                        reviewsView = adminReviewsView
+                                        reviewsView = adminReviewsView,
+                                        ratingsView = adminRatingsView
                                     )
                                 }
                             }

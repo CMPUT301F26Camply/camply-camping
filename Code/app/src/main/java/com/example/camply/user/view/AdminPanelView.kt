@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.camply.campsite.model.Campsite
 import com.example.camply.campsite.view.CampsiteDetailView
+import com.example.camply.review.view.AdminRatingsView
 import com.example.camply.review.view.AdminReviewsView
 import com.example.camply.shared.view.CamplyScreen
 import com.example.camply.shared.view.OrangeCard
@@ -74,6 +75,7 @@ class AdminPanelView {
      * @param onRemoveCampsitePhoto Removes a promotional photo after the admin confirms.
      * @param onRemoveProfileImage Removes a profile image after the admin confirms.
      * @param reviewsView Shows a campsite's reviews so the admin can remove them.
+     * @param ratingsView Shows a campsite's ratings so the admin can remove them.
      */
     @Composable
     fun Display(
@@ -97,7 +99,8 @@ class AdminPanelView {
 
         onRemoveCampsitePhoto: suspend (Campsite, String) -> ImageRemovalResult,
         onRemoveProfileImage: suspend (User) -> ImageRemovalResult,
-        reviewsView: AdminReviewsView
+        reviewsView: AdminReviewsView,
+        ratingsView: AdminRatingsView
     ) {
         when (model.page) {
             null -> {
@@ -152,7 +155,10 @@ class AdminPanelView {
                     loadPhoto = loadPhoto,
                     onBackFromOwners = { controller.backToMenu() },
                     onRemoveCampsite = onRemoveCampsite,
-                    detailExtraContent = { campsite -> reviewsView.Display(campsite.id) }
+                    detailExtraContent = { campsite ->
+                        ratingsView.Display(campsite.id)
+                        reviewsView.Display(campsite.id)
+                    }
                 )
             }
 
