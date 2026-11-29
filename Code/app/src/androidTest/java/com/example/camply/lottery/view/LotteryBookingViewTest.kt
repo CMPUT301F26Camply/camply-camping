@@ -11,7 +11,9 @@ import com.example.camply.lottery.controller.LotteryBookingController
 import com.example.camply.lottery.model.Lottery
 import com.example.camply.lottery.model.LotteryBookingModel
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -21,7 +23,7 @@ import org.junit.Test
  * Tests the campsite choice screen shown to the winner of a multiple campsite
  * lottery (US 01.04.02)
  */
-class LotteryCampsiteChoiceViewTest {
+class LotteryBookingViewTest {
 
     @get:Rule
     val composeRule = createComposeRule()
@@ -73,6 +75,24 @@ class LotteryCampsiteChoiceViewTest {
         assertFalse(model.isChoosingCampsite)
     }
 
+    /** Checks that tapping a campsite carries that campsite and lottery into booking. */
+    @Test
+    fun tappingCampsite_carriesItIntoBooking() {
+        composeRule.onNodeWithText("Lakeview").performClick()
+
+        assertFalse(model.isChoosingCampsite)
+        assertEquals("c2", model.campsite?.id)
+        assertEquals("l1", model.lotteryId)
+    }
+
+    /** Checks that the tapped card is the one recorded, not just the first in the list. */
+    @Test
+    fun tappingOtherCampsite_carriesThatOne() {
+        composeRule.onNodeWithText("Pine Ridge").performClick()
+
+        assertEquals("c1", model.campsite?.id)
+    }
+
     /** Checks that Back leaves the screen without choosing a campsite. */
     @Test
     fun back_leavesWithoutChoosing() {
@@ -80,6 +100,7 @@ class LotteryCampsiteChoiceViewTest {
 
         assertTrue(backPressed)
         assertTrue(model.isChoosingCampsite)
+        assertNull(model.campsite)
     }
 }
 

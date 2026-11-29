@@ -145,7 +145,7 @@ class MultipleBookingControllerTest {
         assertTrue(bookingModel.datesValid)
     }
 
-    /** Checks that a cancelled reservation frees its dates. */
+    /** Checks that a canceled reservation frees its dates. */
     @Test
     fun cancelledReservation_doesNotBlockDates() = runBlocking {
         reservations.saved += existing("c2", "2027-07-03", "2027-07-05", ReservationStatus.CANCELLED)
@@ -224,6 +224,28 @@ class MultipleBookingControllerTest {
         assertEquals("You do not have an available winning opportunity.", bookingModel.errorMessage)
         assertTrue(reservations.saved.isEmpty())
     }
+    /** Checks that only confirmed stays at the campsite are shown as booked. */
+    @Test
+    fun loadBookedRanges_showsConfirmedStaysOnly() = runBlocking {
+        reservations.saved += existing("c2", "2027-07-03", "2027-07-05")
+        reservations.saved += existing("c2", "2027-07-07", "2027-07-08", ReservationStatus.CANCELLED)
+
+        bookingController.loadBookedRanges("c2")
+
+        assertEquals(listOf(DateRange("2027-07-03", "2027-07-05")), bookingModel.bookedRanges)
+        assertFalse(bookingModel.bookedRangesFailed)
+    }
+
+    /** Checks that a failed load is reported instead of showing no booked dates. */
+    @Test
+    fun loadBookedRanges_failure_isReported() = runBlocking {
+        reservations.failLoads = true
+
+        bookingController.loadBookedRanges("c2")
+
+        assertTrue(bookingModel.bookedRangesFailed)
+        assertNull(bookingModel.bookedRanges)
+    }
 
     private fun reservation(
         campsiteId: String,
@@ -256,11 +278,16 @@ class MultipleBookingControllerTest {
 private class MockReservations : ReservationRepository {
     val saved = mutableListOf<Reservation>()
 
+    /** When true, loading a campsite's reservations fails like an unreachable Firestore. */
+    var failLoads = false
+
     override suspend fun getReservationsForEntrant(entrantId: String) =
         saved.filter { it.entrantId == entrantId }
 
-    override suspend fun getReservationsForCampsite(campsiteId: String) =
-        saved.filter { it.campsiteId == campsiteId }
+    override suspend fun getReservationsForCampsite(campsiteId: String): List<Reservation> {
+        if (failLoads) throw IllegalStateException("Firestore unavailable")
+        return saved.filter { it.campsiteId == campsiteId }
+    }
 
     override suspend fun createReservation(reservation: Reservation): String {
         saved += reservation

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -137,6 +138,7 @@ import com.example.camply.notification.model.NotificationPreferenceModel
 import com.example.camply.notification.repository.FirestoreNotificationPreferenceRepository
 import com.example.camply.notification.view.NotificationPreferenceView
 import com.example.camply.campsite.view.QRcodeScannerView
+import com.example.camply.shared.view.SecondaryButton
 
 /**
  * Displays the Camply application and manages its startup screens
@@ -660,27 +662,36 @@ fun CamplyApp() {
                                         }
                                     }
                                 } else {
-                                    BackHandler {
+                                    val leaveBooking = {
                                         reservationBookingController.resetBooking()
                                         lotteryBookingController.clearBooking()
                                     }
-                                    val bookedRanges by produceState(emptyList<DateRange>(), campsite.id) {
-                                        value = reservationRepository.getReservationsForCampsite(campsite.id)
-                                            .filter { it.status == ReservationStatus.CONFIRMED }
-                                            .map { it.dates }
-                                    }
+                                    BackHandler { leaveBooking() }
 
-                                    reservationBookingView.Display(
-                                        campsite = campsite,
-                                        entrantId = currentUser.getUid(),
-                                        lotteryId = lotteryBookingModel.lotteryId ?: "",
-                                        lotteryStayDates = lotteryBookingModel.stayDates,
-                                        bookedRanges = bookedRanges,
-                                        onBack = {
-                                            reservationBookingController.resetBooking()
-                                            lotteryBookingController.clearBooking()
+                                    LaunchedEffect(campsite.id) {
+                                        reservationBookingController.loadBookedRanges(campsite.id)
+                                    }
+                                    val bookedRanges = reservationBookingModel.bookedRanges
+                                    if (reservationBookingModel.bookedRangesFailed) {
+                                        Column {
+                                            Text("Could not load the booked dates for this campsite. Check your connection and try again.")
+                                            Button(onClick = {
+                                                scope.launch { reservationBookingController.loadBookedRanges(campsite.id) }
+                                            }) { Text("Try again") }
+                                            SecondaryButton("Back", leaveBooking)
                                         }
-                                    )
+                                    } else if (bookedRanges == null) {
+                                        Text("Loading booked dates...")
+                                    } else {
+                                        reservationBookingView.Display(
+                                            campsite = campsite,
+                                            entrantId = currentUser.getUid(),
+                                            lotteryId = lotteryBookingModel.lotteryId ?: "",
+                                            lotteryStayDates = lotteryBookingModel.stayDates,
+                                            bookedRanges = bookedRanges,
+                                            onBack = leaveBooking
+                                        )
+                                    }
                                 }
                             }
 

@@ -278,4 +278,23 @@ class ReservationBookingController(
     fun resetBooking() {
         model.resetBooking()
     }
+
+    /**
+     * Loads the confirmed stays at a campsite so the booking screen can show them.
+     *
+     * @param campsiteId The campsite being booked.
+     */
+    suspend fun loadBookedRanges(campsiteId: String) {
+        model.bookedRanges = null
+        model.bookedRangesFailed = false
+        try {
+            model.bookedRanges = repository.getReservationsForCampsite(campsiteId)
+                .filter { it.status == ReservationStatus.CONFIRMED }
+                .map { it.dates }
+        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            model.bookedRangesFailed = true
+        }
+    }
 }
