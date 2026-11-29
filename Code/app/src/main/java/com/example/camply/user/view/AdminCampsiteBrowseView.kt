@@ -34,6 +34,7 @@ class AdminCampsiteBrowseView {
      * @param onBackFromDetails Returns from campsite details to that owner's campsites.
      * @param loadPhotoPreview Loads a small campsite photo.
      * @param loadPhoto Loads a full campsite photo.
+     * @param onRemoveCampsite Passed to campsite details. The trash icon calls it with the open campsite id.
      * @param detailExtraContent Extra admin content shown on the campsite details page.
      */
     @Composable
@@ -51,6 +52,8 @@ class AdminCampsiteBrowseView {
         loadPhotoPreview: suspend (String, String) -> ByteArray?,
         loadPhoto: suspend (String, String) -> ByteArray?,
         onBackFromOwners: () -> Unit,
+        onRemoveCampsite: (suspend (String) -> String?)? = null,
+
         detailExtraContent: @Composable (Campsite) -> Unit = {}
     ) {
         val scope = rememberCoroutineScope()
@@ -59,6 +62,7 @@ class AdminCampsiteBrowseView {
             detailCampsiteId != null -> {
                 BackHandler { onBackFromDetails() }
                 detailView.Display(
+                    onRemove = onRemoveCampsite,
                     campsiteId = detailCampsiteId,
                     onBack = onBackFromDetails,
                     currentUserId = currentUserId,
