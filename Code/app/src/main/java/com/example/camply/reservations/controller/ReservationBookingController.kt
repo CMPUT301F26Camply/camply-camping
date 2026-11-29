@@ -81,6 +81,20 @@ class ReservationBookingController(
         return null
     }
 
+    /**
+     * Retrieves the date ranges occupied by confirmed reservations for the selected campsite.
+     *
+     * Cancelled and rejected reservations do not block availability.
+     *
+     * @param campsiteId The document ID of the campsite being reserved.
+     * @return Date ranges unavailable for reservation.
+     */
+    suspend fun getBlockedDates(campsiteId: String): List<DateRange> {
+        return repository.getReservationsForCampsite(campsiteId)
+            .filter { it.status == ReservationStatus.CONFIRMED }
+            .map { it.dates }
+    }
+
 
     /**
      * Checks whether an entrant has already used their lottery win.

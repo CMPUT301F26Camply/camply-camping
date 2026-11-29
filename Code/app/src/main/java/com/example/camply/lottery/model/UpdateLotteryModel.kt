@@ -5,7 +5,8 @@ import androidx.compose.runtime.setValue
 import com.example.camply.campsite.model.Campsite
 
 /**
- * Holds the owner's open lotteries and the one being edited.
+ * Holds the owner's open lotteries and their associated campsites,
+ * including campsites contributed by other owners.
  */
 class UpdateLotteryModel {
     var lotteries: List<Lottery> by mutableStateOf(emptyList())
@@ -18,7 +19,6 @@ class UpdateLotteryModel {
     /** Every campsite listed in the owner's lotteries, own and partners', so names can be shown. */
     val lotteryCampsites: List<Campsite>
         get() = ownedCampsites + partnerCampsites
-    var editingLottery: Lottery? by mutableStateOf(null)
     var isLoading: Boolean by mutableStateOf(false)
     var errorMessage: String? by mutableStateOf(null)
 
@@ -45,27 +45,4 @@ class UpdateLotteryModel {
         isLoading = false
         errorMessage = message
     }
-
-    /** @param lottery the lottery whose form is opened */
-    fun startEditing(lottery: Lottery) {
-        editingLottery = lottery
-        errorMessage = null
-    }
-
-    fun stopEditing() {
-        editingLottery = null
-        errorMessage = null
-    }
-
-    /**
-     * Replaces the lottery in the list after Firestore saved it, and closes the form.
-     *
-     * @param edited the saved lottery
-     */
-    fun showUpdated(edited: Lottery) {
-        lotteries = lotteries.map { if (it.id == edited.id) edited else it }
-        editingLottery = null
-        errorMessage = null
-    }
-
 }

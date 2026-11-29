@@ -13,6 +13,7 @@ import junit.framework.TestCase.assertTrue
 import kotlinx.coroutines.runBlocking
 import org.junit.Before
 import org.junit.Test
+import java.time.LocalDate
 
 /**
  * Unit tests for creating an owner lottery.
@@ -30,7 +31,9 @@ class LotteryCreateControllerTest {
         model = LotteryCreateModel()
         lotteries = FakeLotteryRepository()
         campsites = FakeCampsiteRepository()
-        controller = LotteryCreateController(model, lotteries, campsites)
+        controller = LotteryCreateController(model, lotteries, campsites) {
+            LocalDate.of(2026, 10, 31)
+        }
     }
 
     @Test
@@ -77,7 +80,7 @@ class LotteryCreateControllerTest {
         controller.createLottery("owner-1")
 
         assertTrue(lotteries.created.isEmpty())
-        assertEquals("Select your campsite(s)", model.errorMessage)
+        assertEquals("Select at least one campsite.", model.errorMessage)
     }
 
     @Test
@@ -88,7 +91,7 @@ class LotteryCreateControllerTest {
         controller.createLottery("owner-1")
 
         assertTrue(lotteries.created.isEmpty())
-        assertEquals("Registration end must be on or after the start.", model.errorMessage)
+        assertEquals("Registration end must be on or after registration start.", model.errorMessage)
     }
 
     @Test
@@ -99,7 +102,7 @@ class LotteryCreateControllerTest {
         controller.createLottery("owner-1")
 
         assertTrue(lotteries.created.isEmpty())
-        assertEquals("Booking end must be on or after the start.", model.errorMessage)
+        assertEquals("Booking end must be on or after booking start.", model.errorMessage)
     }
 
     @Test
@@ -120,7 +123,7 @@ class LotteryCreateControllerTest {
         controller.createLottery("owner-1")
 
         assertTrue(lotteries.created.isEmpty())
-        assertEquals("Lottery end must be on or after the lottery start.", model.errorMessage)
+        assertEquals("Stay end must be on or after stay start.", model.errorMessage)
     }
 
     @Test
@@ -131,7 +134,7 @@ class LotteryCreateControllerTest {
         controller.createLottery("owner-1")
 
         assertTrue(lotteries.created.isEmpty())
-        assertEquals("Enter the lottery range as YYYY-MM-DD.", model.errorMessage)
+        assertEquals("Enter a valid stay period.", model.errorMessage)
     }
 
     // testing for multiple campsites in lottery
@@ -147,6 +150,167 @@ class LotteryCreateControllerTest {
         assertEquals(listOf("site-1", "site-2"), lotteries.created.single().campsiteIds)
         assertNull(model.errorMessage)
 
+    }
+
+    /**
+     * Verifies that a lottery can be created with a limited waitlist capacity (US 02.04.07).
+     */
+    @Test
+    fun createLottery_limitedCapacity_savesCapacity() = runBlocking {
+        fillValidForm()
+        controller.onHasWaitlistCapacityChanged(true)
+        controller.onWaitlistCapacityChanged("25")
+
+        controller.saveLottery("owner-1")
+
+        assertEquals(1, lotteries.created.size)
+        assertEquals(25L, lotteries.created.single().waitlistCapacity)
+        assertNull(model.errorMessage)
+    }
+
+    /**
+     * Verifies that a decimal waitlist capacity is rejected.
+     */
+    @Test
+    fun createLottery_invalidCapacity_doesNotSave() = runBlocking {
+        fillValidForm()
+        controller.onHasWaitlistCapacityChanged(true)
+        controller.onWaitlistCapacityChanged("1.5")
+
+        controller.saveLottery("owner-1")
+
+        assertTrue(lotteries.created.isEmpty())
+        assertEquals("Waitlist capacity must be at least 1.", model.errorMessage)
+    }
+
+    /**
+     * Verifies that campsite preselection initializes a new lottery with multiple unique campsite IDs (US 02.04.02).
+     */
+    @Test
+    fun startCreation_preselectedCampsites_initializesSelection() {
+        controller.startCreation(listOf("site-1", "site-2", "site-1"))
+
+        assertEquals(listOf("site-1", "site-2"), model.selectedCampsiteIds)
+        assertNull(model.editingLottery)
+    }
+
+    /**
+     * Verifies that editing updates the existing lottery instead of creating a duplicate (US 02.04.06, US 02.04.07).
+     */
+    @Test
+    fun saveLottery_editing_updatesExistingLottery() = runBlocking {
+        fillValidForm()
+
+        val existing = model.toLottery("owner-1").copy(id = "lottery-1")
+        lotteries.existing.add(existing)
+
+        controller.startEditing(existing)
+        controller.onWinnerCount("4")
+        controller.onHasWaitlistCapacityChanged(true)
+        controller.onWaitlistCapacityChanged("25")
+
+        controller.saveLottery("owner-1")
+
+        assertTrue(lotteries.created.isEmpty())
+        assertEquals(1, lotteries.updated.size)
+        assertEquals(
+            existing.copy(
+                numberOfWinners = 4,
+                waitlistCapacity = 25L
+            ),
+            lotteries.updated.single()
+        )
+        assertEquals("lottery-1", model.savedId)
+        assertNull(model.errorMessage)
+    }
+
+    /**
+     * Verifies that lottery settings cannot be edited once registration has started.
+     */
+    @Test
+    fun saveLottery_registrationStarted_doesNotUpdate() = runBlocking {
+        fillValidForm()
+
+        val existing = model.toLottery("owner-1").copy(
+            id = "lottery-1",
+            registrationStart = "2026-10-31"
+        )
+        lotteries.existing.add(existing)
+
+        controller.startEditing(existing)
+        controller.onWinnerCount("4")
+
+        controller.saveLottery("owner-1")
+
+        assertTrue(lotteries.created.isEmpty())
+        assertTrue(lotteries.updated.isEmpty())
+        assertEquals(
+            "This lottery can no longer be edited by you.",
+            model.errorMessage
+        )
+    }
+
+    /**
+     * Verifies that the host can remove a contributed campsite
+     * while retaining the original membership for repository validation.
+     */
+    @Test
+    fun saveLottery_removeContributedCampsite_updatesSelection() = runBlocking {
+        fillValidForm()
+
+        val existing = model.toLottery("owner-1").copy(
+            id = "lottery-1",
+            registrationStart = "2026-11-03",
+            shared = true,
+            campsiteIds = listOf("site-1", "site-2"),
+            participantOwnerIds = listOf("owner-1", "owner-2")
+        )
+
+        lotteries.existing.add(existing)
+
+        controller.startEditing(existing)
+        controller.onCampsiteSelected("site-2")
+        controller.saveLottery("owner-1")
+
+        assertTrue(lotteries.created.isEmpty())
+        assertEquals(1, lotteries.updated.size)
+
+        assertEquals(
+            listOf("site-1"),
+            lotteries.updated.single().campsiteIds
+        )
+
+        assertEquals(
+            listOf("site-1", "site-2"),
+            lotteries.originalCampsiteIdsReceived
+        )
+
+        assertNull(model.errorMessage)
+    }
+
+    /**
+     * Verifies that the host cannot add a campsite belonging
+     * to another owner that was not already part of the lottery.
+     */
+    @Test
+    fun saveLottery_addUnownedCampsite_doesNotUpdate() = runBlocking {
+        fillValidForm()
+
+        val existing = model.toLottery("owner-1").copy(
+            id = "lottery-1"
+        )
+
+        lotteries.existing.add(existing)
+
+        controller.startEditing(existing)
+        controller.onCampsiteSelected("site-2")
+        controller.saveLottery("owner-1")
+
+        assertTrue(lotteries.updated.isEmpty())
+        assertEquals(
+            "You can only add your own campsites.",
+            model.errorMessage
+        )
     }
 
     private suspend fun fillValidForm() {
@@ -165,6 +329,8 @@ class LotteryCreateControllerTest {
     private class FakeLotteryRepository : LotteryRepository {
         val created = mutableListOf<Lottery>()
         val existing = mutableListOf<Lottery>()
+        val updated = mutableListOf<Lottery>()
+        var originalCampsiteIdsReceived: List<String> = emptyList()
         val testGetLottery = false
 
         override suspend fun getLotteries(): List<Lottery> {
@@ -180,6 +346,25 @@ class LotteryCreateControllerTest {
             return "new-id"
         }
         override suspend fun getJoinedLotteries(entrantId: String): List<Lottery> = emptyList()
+
+        /**
+         * Updates an existing lottery in the fake repository.
+         *
+         * @param lottery The lottery containing the updated settings.
+         * @param originalCampsiteIds The campsite IDs present before editing.
+         */
+        override suspend fun updateLottery(
+            lottery: Lottery,
+            originalCampsiteIds: List<String>
+        ) {
+            val index = existing.indexOfFirst { it.id == lottery.id }
+            require(index >= 0) { "Lottery not found." }
+
+            originalCampsiteIdsReceived = originalCampsiteIds.toList()
+
+            existing[index] = lottery
+            updated.add(lottery)
+        }
     }
 
     private class FakeCampsiteRepository : CampsiteRepository {
