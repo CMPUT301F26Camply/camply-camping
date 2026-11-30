@@ -225,6 +225,7 @@ class FirestoreLotteryRepository(
 
             transaction.update(
                 reference,
+                // mapOf Implementation: https://www.geeksforgeeks.org/kotlin/kotlin-map-mapof/
                 mapOf(
                     "campsiteIds" to edited.campsiteIds,
                     "participantOwnerIds" to participantOwnerIds.toList(),
