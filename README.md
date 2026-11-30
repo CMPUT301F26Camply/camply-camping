@@ -1,13 +1,30 @@
 # Camply
 
-Camply is a campsite reservation application developed for CMPUT 301 at the University of Alberta.
+Camply is an Android campsite reservation application developed for CMPUT 301 at the University of Alberta during Fall 2026.
 
-This README is a work in progress and will be updated as the project develops. Additional project information, documentation, and setup instructions will be added as they become available.
+The application allows entrants to discover campsites, participate in reservation lotteries, and manage reservations. Campsite owners can manage their campsites, lotteries, and reservations, while administrators oversee platform content and users.
+
+Camply is developed using Kotlin, Jetpack Compose, and Firebase.
+
+## Getting Started
+
+1. Clone this repository.
+2. Open the `Code` directory in Android Studio.
+3. Allow Gradle to sync and download the required dependencies.
+4. Select an Android emulator or physical Android device.
+5. Build and run the application.
+
+## Project Documentation
+
+Project documentation and development progress are maintained in the following locations:
+
+- [GitHub Wiki](https://github.com/CMPUT301F26Camply/camply-camping/wiki): Project documentation, implementation plans, UML diagrams, and UI designs.
+- [Product Backlog and User Stories](https://github.com/CMPUT301F26Camply/camply-camping/issues): User stories, acceptance criteria, and issue tracking.
+- [Pull Requests](https://github.com/CMPUT301F26Camply/camply-camping/pulls?q=is%3Apr): Implementation history, code reviews, and team contributions.
 
 ## AI Usage Disclosure
 
 This section documents the use of generative AI tools during the development of Camply. Usage is recorded by project part and deliverable, including the tools used, their purpose, and the extent of their contribution.
-
 
 <details>
 <summary><strong>Project Part 4</strong></summary>
@@ -40,7 +57,7 @@ This section documents the use of generative AI tools during the development of 
 
 **Contributor:** Filip Kosmajac (`fkosmajac`)  
 **AI Provider:** OpenAI  
-**Tool:** ChatGPT 6  
+**Tool:** ChatGPT (GPT-6 and GPT-6.2)  
 **Date Used:** November 2026
 
 #### Part 4 Implementation Planning and Documentation
@@ -64,11 +81,13 @@ This section documents the use of generative AI tools during the development of 
   - [CampsitePhotoGallery.kt](Code/app/src/main/java/com/example/camply/campsite/view/CampsitePhotoGallery.kt): Implementation assistance for a reusable photo gallery with thumbnails, Firestore image loading, full screen viewing, zoom gestures, photo navigation, optional image removal controls, and direct viewing of individual profile images.
   - [CampsiteImageService.kt](Code/app/src/main/java/com/example/camply/campsite/service/CampsiteImageService.kt): Assistance with campsite image processing, including bitmap decoding, resizing, JPEG compression, image orientation, and error handling.
   - [CamplyCalendar.kt](Code/app/src/main/java/com/example/camply/shared/view/CamplyCalendar.kt): Assistance with designing and implementing a reusable interactive calendar component, including date range selection, allowed and blocked dates, range validation, and selection controls.
+  - [LotteryCreateView.kt](Code/app/src/main/java/com/example/camply/lottery/view/LotteryCreateView.kt): Assistance with redesigning the lottery creation and editing interface into a reusable form, including calendar integration, campsite selection, optional waitlist capacity input, validation feedback, and a review and confirmation step.
+  - [ReservationBookingView.kt](Code/app/src/main/java/com/example/camply/reservations/view/ReservationBookingView.kt): Assistance with redesigning the reservation booking interface, including calendar integration, unavailable date handling, automatic date validation, and booking confirmation feedback.
 - **Testing Assistance:** Additional AI assistance is documented in the following test files:
   - [CampsiteImageServiceTest.kt](Code/app/src/androidTest/java/com/example/camply/campsite/service/CampsiteImageServiceTest.kt): Assistance with Android instrumented tests for image compression, dimensions, aspect ratios, orientation, and error handling.
   - [CampsiteFormTest.kt](Code/app/src/androidTest/java/com/example/camply/CampsiteFormTest.kt): Assistance with a Compose UI test helper for locating editable text fields inside tagged shared input components.
   - [CamplyCalendarTest.kt](Code/app/src/androidTest/java/com/example/camply/CamplyCalendarTest.kt): Assistance with implementing Compose UI tests for calendar navigation, date range selection, existing selections, date restrictions, clearing selections, and confirmation behaviour.
-- **Purpose:** Used ChatGPT to assist with continuing the Camply UI redesign, improving visual consistency across existing screens, and implementing selected campsite-related functionality. This included refining reusable Jetpack Compose components, updating Material 3 styling, improving campsite registration and detail screens, integrating campsite photo management and galleries, and supporting interactive map location selection.
+- **Purpose:** Used ChatGPT to assist with continuing the Camply UI redesign, improving visual consistency across existing screens, and implementing selected campsite-related functionality. This included refining reusable Jetpack Compose components, updating Material 3 styling, improving campsite registration and detail screens, integrating campsite photo management and galleries, supporting interactive map location selection, and redesigning the lottery creation, editing, and reservation booking interfaces.
 - **Extent of Use:** Substantive assistance with UI design, Kotlin/Jetpack Compose implementation, campsite image processing, map integration, and code refinement. Additional assistance was used for specific test implementations and troubleshooting, as documented in the corresponding test files. Suggested implementations were reviewed, adjusted, and manually tested before incorporation into the project. The overall redesign direction was discussed and agreed upon by the team.
 
 #### Admin Image Browsing (US 03.06.01)
@@ -85,6 +104,12 @@ This section documents the use of generative AI tools during the development of 
   - [UserProfileView.kt](Code/app/src/main/java/com/example/camply/user/view/UserProfileView.kt): Assistance with setting up Android's photo picker in Jetpack Compose and handling the selected image URI.
 - **Purpose:** Used ChatGPT to assist with image processing and integrating Android's photo picker into the profile screen.
 - **Extent of Use:** Substantive assistance with implementing the image processing service, including resizing, compression, and error handling. Additional assistance was used specifically for the photo picker launcher and selected image handling in `UserProfileView.kt`. The suggested code was reviewed and adjusted before incorporation into the project.
+
+#### Firebase Security Rules and Administrative Configuration
+
+- **Prompts and References:** Multiple prompts and follow-up discussions were used to review and refine Firebase Firestore security rules, troubleshoot permission errors, and configure Firebase Authentication custom claims for administrative message log access (US 03.12.01).
+- **Purpose:** Used ChatGPT to assist with configuring Firebase security rules, resolving access control issues, and developing Firebase Admin SDK scripts for assigning custom authentication claims while preserving existing claims.
+- **Extent of Use:** Substantive assistance with reviewing, generating, and refining Firestore security rules and Firebase Admin SDK scripts. Suggested configurations were reviewed and adapted to the application's requirements before being applied to the project's Firebase environment.
 
 </details>
 
@@ -148,8 +173,6 @@ This section documents the use of generative AI tools during the development of 
 
 </details>
 
-Additional AI usage will be documented under the relevant project part and deliverables as the project progresses.
-
 ## References and Attributions
 
 The following external libraries, services, and documentation were referenced or used during Camply's development.
@@ -169,3 +192,17 @@ The following external libraries, services, and documentation were referenced or
 - [Android Photo Picker](https://developer.android.com/training/data-storage/shared/photopicker): Reference for selecting images from the device.
 - [AndroidX ExifInterface](https://developer.android.com/reference/androidx/exifinterface/media/ExifInterface): Used to read image orientation metadata and correct image rotation during processing.
 - [Firestore Blob Reference](https://firebase.google.com/docs/reference/kotlin/com/google/firebase/firestore/Blob): Reference for storing image data as binary values in Firestore documents.
+
+### Firebase Security and Administration
+
+- [Cloud Firestore Security Rules](https://firebase.google.com/docs/firestore/security/get-started): Reference for configuring Firestore document access and security rules.
+- [Firebase Admin SDK](https://firebase.google.com/docs/admin/setup): Used for administrative Firebase Authentication operations.
+- [Firebase Authentication Custom Claims](https://firebase.google.com/docs/auth/admin/custom-claims): Reference for configuring custom authentication claims and supporting administrative access control.
+
+### Icons and Visual Assets
+
+- [Google Material Symbols and Material Icons](https://fonts.google.com/icons): Source of vector drawable icons used throughout Camply, including administration, profile, campsite, inbox, lottery, reservation, waitlist, notification, navigation, and QR code icons.
+- [Material Design Icons Repository](https://github.com/google/material-design-icons): Icon library provided by Google under the [Apache License 2.0](https://github.com/google/material-design-icons/blob/master/LICENSE).
+- [Jetpack Compose Material Icons](https://developer.android.com/reference/kotlin/androidx/compose/material/icons/Icons): Material icons used for common interface actions, navigation, ratings, and warnings.
+- [Camping Icon](https://www.flaticon.com/free-icon/camping_1054092): Camping illustration (`camp.png`) from Flaticon, used on the user registration screen.
+- [Map Icon](https://www.flaticon.com/free-icon/map_3867773): Map illustration (`map.png`) from Flaticon, used on the user registration screen.
