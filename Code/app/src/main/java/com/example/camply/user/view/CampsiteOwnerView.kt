@@ -1,7 +1,6 @@
 package com.example.camply.user.view
 
 import android.graphics.BitmapFactory
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,7 +30,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,14 +45,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.camply.R
 import com.example.camply.campsite.model.Campsite
 import com.example.camply.campsite.model.DateRange
+import com.example.camply.shared.view.CamplyActionCard
 import com.example.camply.shared.view.DestructiveConfirmationDialog
 import com.example.camply.shared.view.ErrorMessage
 import com.example.camply.shared.view.PrimaryButton
@@ -101,7 +97,8 @@ import kotlin.coroutines.cancellation.CancellationException
 // - Moved the add campsite button to the upper right corner
 //   and updated it to a 52dp themed icon button.
 // - Replaced the original reservation and lottery buttons
-//   with two reusable OwnerActionCard components.
+//   with two reusable action cards (now the shared CamplyActionCard,
+//   also used by the admin entrant shortcuts on Browse, US 03.11.01).
 // - Added icons, titles and subtitles to management cards.
 // - Added a "Registered Campsites" section heading.
 // - Redesigned campsite cards with themed surfaces,
@@ -147,6 +144,8 @@ class CampsiteListView {
      * @param isLoadingCampsiteList Whether the owner's campsite list is currently loading.
      * @param loadingCampsiteListFailed Whether loading the owner's campsite list failed.
      * @param onRetryLoadingCampsiteList Called when retrying to load the owner's campsite list.
+     * @param viewWaitlist Opens the owner's lottery waitlists. Its card is shown only when this is
+     * provided: an admin who is also an owner has no Waitlist tab in the navbar (US 03.11.01).
      */
     @Composable
     fun Display(
@@ -165,7 +164,8 @@ class CampsiteListView {
         onBack: (()-> Unit)?=null,
         isLoadingCampsiteList: Boolean = false,
         loadingCampsiteListFailed: Boolean = false,
-        onRetryLoadingCampsiteList: () -> Unit = {}
+        onRetryLoadingCampsiteList: () -> Unit = {},
+        viewWaitlist: (() -> Unit)? = null
     ) {
         Column(
             modifier = Modifier
@@ -220,28 +220,38 @@ class CampsiteListView {
             }
 
             if(!readOnly){
-            // Owner management actions
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                OwnerActionCard(
-                    title = "Reservations",
-                    subtitle = "View reservation list",
-                    iconRes = R.drawable.reservation_icon,
-                    onClick = reservationList,
-                    modifier = Modifier.weight(1f)
-                )
+                // Owner management actions
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    CamplyActionCard(
+                        title = "Reservations",
+                        subtitle = "View reservation list",
+                        iconRes = R.drawable.reservation_icon,
+                        onClick = reservationList,
+                        modifier = Modifier.weight(1f)
+                    )
 
-                OwnerActionCard(
-                    title = "Lotteries",
-                    subtitle = "Create / View Lottery",
-                    iconRes = R.drawable.lottery_icon,
-                    onClick = viewOrCreateLottery,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+                    CamplyActionCard(
+                        title = "Lotteries",
+                        subtitle = "Create / View Lottery",
+                        iconRes = R.drawable.lottery_icon,
+                        onClick = viewOrCreateLottery,
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    if (viewWaitlist != null) {
+                        CamplyActionCard(
+                            title = "Waitlists",
+                            subtitle = "View waitlists",
+                            iconRes = R.drawable.waitlist_icon,
+                            onClick = viewWaitlist,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
+            }
 
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -472,77 +482,6 @@ class CampsiteListView {
         }
     }
 
-
-    /**
-     * Displays a clickable management action on the owner dashboard.
-     *
-     * Uses the active Camply theme for its icon, background,
-     * border, and typography.
-     *
-     * @param title Main action title.
-     * @param subtitle Description displayed below the title.
-     * @param iconRes Drawable resource used for the action icon.
-     * @param onClick Called when the action is selected.
-     * @param modifier Modifier applied to the card.
-     */
-    @Composable
-    private fun OwnerActionCard(
-        title: String,
-        subtitle: String,
-        iconRes: Int,
-        onClick: () -> Unit,
-        modifier: Modifier = Modifier
-    ) {
-        Surface(
-            onClick = onClick,
-            modifier = modifier.heightIn(min = 140.dp),
-            shape = RoundedCornerShape(18.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(
-                1.dp,
-                MaterialTheme.colorScheme.outlineVariant
-            )
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp,Alignment.CenterVertically)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .background(
-                            MaterialTheme.colorScheme.primaryContainer,
-                            RoundedCornerShape(12.dp)
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        painter = painterResource(id = iconRes),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center
-                )
-
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
-            }
-        }
-    }
 
     // This function covers the US 02.06.01.
     // Using the updated UI style

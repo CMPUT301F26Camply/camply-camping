@@ -45,9 +45,36 @@ class FirestoreCampsiteRemovalRepository(
     }
 
     override suspend fun removeCampsiteFromLottery(lotteryId: String, campsiteId: String) {
-        val ref = db.collection("lotteries").document(lotteryId)
-        val lottery = ref.get().await().toObject(Lottery::class.java) ?: return
-        ref.update("campsiteIds", lottery.campsiteIds.filter { it != campsiteId }).await()
+        require(lotteryId.isNotBlank() && '/' !in lotteryId) { "Invalid lottery ID." }
+        require(campsiteId.isNotBlank() && '/' !in campsiteId) { "Invalid campsite ID." }
+        val lotteryRef = db.collection("lotteries").document(lotteryId)
+        val campsites = db.collection("campsites")
+        db.runTransaction { transaction ->
+            val lottery = transaction.get(lotteryRef)
+            if (!lottery.exists()) return@runTransaction
+            val removed = transaction.get(campsites.document(campsiteId))
+            val campsiteIds = (lottery.get("campsiteIds") as? List<*>)
+                ?.mapNotNull { it as? String }
+                .orEmpty()
+                .filter { it != campsiteId }
+            val ownerId = removed.getString("ownerId")
+            var participants = (lottery.get("participantOwnerIds") as? List<*>)
+                ?.mapNotNull { it as? String }
+                .orEmpty()
+            if (!ownerId.isNullOrBlank()) {
+                val stillOwns = campsiteIds.any { id ->
+                    transaction.get(campsites.document(id)).getString("ownerId") == ownerId
+                }
+                if (!stillOwns) participants = participants.filter { it != ownerId }
+            }
+            transaction.update(
+                lotteryRef,
+                mapOf(
+                    "campsiteIds" to campsiteIds,
+                    "participantOwnerIds" to participants
+                )
+            )
+        }.await()
     }
 
     override suspend fun deleteLottery(lotteryId: String) {

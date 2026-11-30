@@ -15,9 +15,11 @@ import junit.framework.TestCase.assertTrue
 import kotlinx.coroutines.runBlocking
 import org.junit.Before
 import org.junit.Test
-    /**
-     * Unit tests for loading and editing an owner's open lotteries.
-     */
+
+/**
+ * Unit tests for loading an owner's open lotteries
+ * and their associated campsites.
+ */
 class UpdateLotteryControllerTest {
 
     private lateinit var model: UpdateLotteryModel
@@ -55,20 +57,6 @@ class UpdateLotteryControllerTest {
         status = status
     )
 
-    private suspend fun update(
-        existing: Lottery,
-        registrationStart: String = "2027-05-01",
-        registrationEnd: String = "2027-05-10",
-        bookingStart: String = "2027-05-15",
-        bookingEnd: String = "2027-05-20",
-        lotteryStart: String = "2027-06-01",
-        lotteryEnd: String = "2027-06-10",
-        winnerCount: String = "2"
-    ): Boolean = controller.updateLottery(
-        existing, registrationStart, registrationEnd, bookingStart,
-        bookingEnd, lotteryStart, lotteryEnd, winnerCount
-    )
-
     // Only this owner's open lotteries are shown, earliest registration first
     @Test
     fun loadLotteries_showsOnlyOwnersOpenLotteriesInOrder() = runBlocking {
@@ -83,6 +71,8 @@ class UpdateLotteryControllerTest {
             registrationEnd = "2027-03-10"
         )
         lotteries.stored += lottery(id = "other-owner", ownerId = "owner-2")
+
+        lotteries.stored += lottery(id = "closed",status = LotteryStatus.CLOSED)
 
         controller.loadLotteries("owner-1")
 
@@ -103,116 +93,39 @@ class UpdateLotteryControllerTest {
         assertTrue(model.lotteries.isEmpty())
     }
 
-    // A valid edit is saved first, then shown in the model, and the form closes
+    /**
+     * Verifies that contributed campsites are loaded alongside the owner's own campsites (US 02.04.08).
+     */
     @Test
-    fun updateLottery_validEdit_savesAndUpdatesModel() = runBlocking {
-        val original = lottery()
-        lotteries.stored += original
+    fun loadLotteries_loadsPartnerCampsites() = runBlocking {
+        campsites.owned += Campsite(
+            id = "site-2",
+            name = "Lakeside",
+            ownerId = "owner-2"
+        )
+
+        lotteries.stored += lottery(
+            campsiteIds = listOf("site-1", "site-2")
+        ).copy(
+            shared = true,
+            participantOwnerIds = listOf("owner-1", "owner-2")
+        )
+
         controller.loadLotteries("owner-1")
-        controller.onEdit(original)
 
-        val ok = update(original, winnerCount = "5", bookingEnd = "2027-05-25")
-
-        assertTrue(ok)
-        assertEquals(5, lotteries.updated.single().numberOfWinners)
-        assertEquals("2027-05-25", lotteries.updated.single().bookingEnd)
-        assertEquals(5, model.lotteries.single().numberOfWinners)
-        assertNull(model.editingLottery)
+        assertEquals(listOf("site-1"), model.ownedCampsites.map { it.id })
+        assertEquals(listOf("site-2"), model.partnerCampsites.map { it.id })
+        assertEquals(
+            listOf("site-1", "site-2"),
+            model.lotteryCampsites.map { it.id }
+        )
+        assertFalse(model.isLoading)
         assertNull(model.errorMessage)
-    }
-
-    // The campsites and id are never changed by an edit
-    @Test
-    fun updateLottery_keepsIdOwnerAndCampsites() = runBlocking {
-        val original = lottery(campsiteIds = listOf("site-1", "site-2"))
-        lotteries.stored += original
-        controller.loadLotteries("owner-1")
-
-        update(original, winnerCount = "4")
-
-        val saved = lotteries.updated.single()
-        assertEquals("lottery-1", saved.id)
-        assertEquals("owner-1", saved.ownerId)
-        assertEquals(listOf("site-1", "site-2"), saved.campsiteIds)
-    }
-    // A date that is not a real day is rejected
-    @Test
-    fun updateLottery_dateNotARealDay_doesNotSave() = runBlocking {
-        val original = lottery()
-        lotteries.stored += original
-
-        val ok = update(original, lotteryStart = "2027-02-31")
-
-        assertFalse(ok)
-        assertTrue(lotteries.updated.isEmpty())
-        assertEquals("Enter the lottery range as YYYY-MM-DD.", model.errorMessage)
-    }
-
-    // A registration period that ends before it starts is rejected
-    @Test
-    fun updateLottery_registrationEndBeforeStart_doesNotSave() = runBlocking {
-        val original = lottery()
-
-        val ok = update(original, registrationEnd = "2027-04-01")
-
-        assertFalse(ok)
-        assertTrue(lotteries.updated.isEmpty())
-        assertEquals("Registration end must be on or after the start.", model.errorMessage)
-    }
-
-    // A booking period that ends before it starts is rejected
-    @Test
-    fun updateLottery_bookingEndBeforeStart_doesNotSave() = runBlocking {
-        val original = lottery()
-
-        val ok = update(original, bookingEnd = "2027-05-01")
-
-        assertFalse(ok)
-        assertEquals("Booking end must be on or after the start.", model.errorMessage)
-    }
-
-    // A stay window that ends before it starts is rejected
-    @Test
-    fun updateLottery_stayEndBeforeStart_doesNotSave() = runBlocking {
-        val original = lottery()
-
-        val ok = update(original, lotteryEnd = "2027-05-01")
-
-        assertFalse(ok)
-        assertEquals("Lottery end must be on or after the lottery start.", model.errorMessage)
-    }
-
-    // Zero, empty and non-numeric winner counts are rejected
-    @Test
-    fun updateLottery_badWinnerCount_doesNotSave() = runBlocking {
-        val original = lottery()
-
-        for (bad in listOf("0", "", "abc")) {
-            val ok = update(original, winnerCount = bad)
-            assertFalse(ok)
-            assertEquals("Winner count must be at least 1.", model.errorMessage)
-        }
-        assertTrue(lotteries.updated.isEmpty())
-    }
-
-    // Tapping the pencil opens the form for that lottery, and cancel closes it with no changes
-    @Test
-    fun onEditAndCancel_openAndCloseTheForm() = runBlocking {
-        val original = lottery()
-
-        controller.onEdit(original)
-        assertEquals("lottery-1", model.editingLottery?.id)
-
-        controller.onCancelEdit()
-        assertNull(model.editingLottery)
-        assertTrue(lotteries.updated.isEmpty())
     }
 
     private class MockLotteryRepository : LotteryRepository {
         val stored = mutableListOf<Lottery>()
-        val updated = mutableListOf<Lottery>()
         var failOnGet = false
-        var failOnUpdate = false
 
         override suspend fun getLotteries(): List<Lottery> {
             if (failOnGet) throw RuntimeException("offline")
@@ -228,11 +141,6 @@ class UpdateLotteryControllerTest {
         override suspend fun getLotteriesByOwner(ownerId: String): List<Lottery> {
             if (failOnGet) throw RuntimeException("offline")
             return stored.filter { it.ownerId == ownerId }
-        }
-
-        override suspend fun updateLottery(lottery: Lottery) {
-            if (failOnUpdate) throw RuntimeException("offline")
-            updated += lottery
         }
     }
 

@@ -30,6 +30,8 @@ import com.example.camply.shared.view.OrangeCard
 import com.example.camply.shared.view.PrimaryButton
 import com.example.camply.shared.view.SecondaryButton
 import kotlinx.coroutines.launch
+import java.time.LocalDate
+import com.example.camply.lottery.model.ALBERTA
 
 /**
  * Displays the open shared lotteries and lets an owner add their own campsites (US 02.04.08).
@@ -101,6 +103,10 @@ class SharedLotteryView(
         val available = model.campsitesAvailableFor(lottery)
         val owners = maxOf(1, lottery.participantOwnerIds.size)
 
+        val today = LocalDate.now(ALBERTA)
+        val canContribute = lottery.canAcceptContributions(today) &&
+                (lottery.ownerId != ownerId || lottery.canEdit(ownerId, today))
+
         OrangeCard {
             CardLabel(if (lottery.ownerId == ownerId) "Hosted by you" else "Shared lottery")
             Spacer(Modifier.height(4.dp))
@@ -139,11 +145,23 @@ class SharedLotteryView(
                 )
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!canContribute) {
+                        Text(
+                            text = if (!lottery.canAcceptContributions(today)) {
+                                "This lottery is no longer accepting campsite contributions."
+                            } else {
+                                "The editing notice period has passed."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
                     available.forEach { campsite ->
                         PrimaryButton(
                             "Add ${campsite.name}",
                             onClick = { onContribute(campsite) },
-                            enabled = !model.isContributing
+                            enabled = !model.isContributing && canContribute
                         )
                     }
                 }

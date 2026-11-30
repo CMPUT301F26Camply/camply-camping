@@ -128,6 +128,108 @@ class ReservationBookingControllerTest {
     }
 
     /**
+     * Checks that confirmed reservations block their reserved dates.
+     */
+    @Test
+    fun getBlockedDates_confirmedReservations_returnsDates() = runBlocking {
+        repository.reservations = listOf(
+            Reservation(
+                campsiteId = "1",
+                dates = DateRange("2027-06-02", "2027-06-04"),
+                status = ReservationStatus.CONFIRMED
+            ),
+            Reservation(
+                campsiteId = "1",
+                dates = DateRange("2027-06-06", "2027-06-08"),
+                status = ReservationStatus.CONFIRMED
+            )
+        )
+
+        val blockedDates = controller.getBlockedDates(campsite.id)
+
+        assertEquals(
+            listOf(
+                DateRange("2027-06-02", "2027-06-04"),
+                DateRange("2027-06-06", "2027-06-08")
+            ),
+            blockedDates
+        )
+    }
+
+    /**
+     * Checks that cancelled reservations do not block dates.
+     */
+    @Test
+    fun getBlockedDates_cancelledReservations_areIgnored() = runBlocking {
+        repository.reservations = listOf(
+            Reservation(
+                campsiteId = "1",
+                dates = DateRange("2027-06-04", "2027-06-07"),
+                status = ReservationStatus.CANCELLED
+            )
+        )
+
+        val blockedDates = controller.getBlockedDates(campsite.id)
+
+        assertTrue(blockedDates.isEmpty())
+    }
+
+    /**
+     * Checks that rejected reservations do not block dates.
+     */
+    @Test
+    fun getBlockedDates_rejectedReservations_areIgnored() = runBlocking {
+        repository.reservations = listOf(
+            Reservation(
+                campsiteId = "1",
+                dates = DateRange("2027-06-04", "2027-06-07"),
+                status = ReservationStatus.REJECTED
+            )
+        )
+
+        val blockedDates = controller.getBlockedDates(campsite.id)
+
+        assertTrue(blockedDates.isEmpty())
+    }
+
+    /**
+     * Checks that reservations at another campsite do not block dates
+     * at the selected campsite.
+     */
+    @Test
+    fun getBlockedDates_otherCampsiteReservations_areIgnored() = runBlocking {
+        repository.reservations = listOf(
+            Reservation(
+                campsiteId = "1",
+                dates = DateRange("2027-06-02", "2027-06-04"),
+                status = ReservationStatus.CONFIRMED
+            ),
+            Reservation(
+                campsiteId = "2",
+                dates = DateRange("2027-06-06", "2027-06-08"),
+                status = ReservationStatus.CONFIRMED
+            )
+        )
+
+        val blockedDates = controller.getBlockedDates(campsite.id)
+
+        assertEquals(
+            listOf(DateRange("2027-06-02", "2027-06-04")),
+            blockedDates
+        )
+    }
+
+    /**
+     * Checks that a campsite without reservations has no blocked dates.
+     */
+    @Test
+    fun getBlockedDates_noReservations_returnsEmptyList() = runBlocking {
+        val blockedDates = controller.getBlockedDates(campsite.id)
+
+        assertTrue(blockedDates.isEmpty())
+    }
+
+    /**
      * Checks that valid dates update the booking model successfully.
      */
     @Test

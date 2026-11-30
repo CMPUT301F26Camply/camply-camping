@@ -1,13 +1,10 @@
 package com.example.camply.lottery.view
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextReplacement
 import com.example.camply.campsite.model.Campsite
 import com.example.camply.campsite.model.CampsiteRepository
 import com.example.camply.campsite.service.PreparedCampsiteImages
@@ -17,6 +14,7 @@ import com.example.camply.lottery.model.LotteryStatus
 import com.example.camply.lottery.model.UpdateLotteryModel
 import com.example.camply.lottery.repository.LotteryRepository
 import kotlinx.coroutines.awaitCancellation
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -33,15 +31,18 @@ class UpdateLotteryViewTest {
 
     private val lottery = Lottery(
         id = "lot1",
+        ownerId = "owner1",
         campsiteIds = listOf("camp1"),
-        registrationStart = "2026-11-20",
-        registrationEnd = "2026-11-23",
-        bookingStart = "2026-11-24",
-        bookingEnd = "2026-11-25",
-        lotteryStart = "2026-12-01",
-        lotteryEnd = "2026-12-05",
+        registrationStart = "2099-06-01",
+        registrationEnd = "2099-06-10",
+        bookingStart = "2099-06-11",
+        bookingEnd = "2099-06-20",
+        lotteryStart = "2099-07-01",
+        lotteryEnd = "2099-07-15",
         numberOfWinners = 3,
-        status = LotteryStatus.OPEN
+        status = LotteryStatus.OPEN,
+        waitlistCapacity = 50L,
+        participantOwnerIds = listOf("owner1")
     )
 
     @Before
@@ -51,18 +52,28 @@ class UpdateLotteryViewTest {
         controller = UpdateLotteryController(model, lotteryRepo, MockCampsiteRepository())
     }
 
-    private fun show(onAdd: () -> Unit = {}, onBack: () -> Unit = {}) {
+    /**
+     * Displays the owner's lottery list with navigation callbacks.
+     *
+     * @param onAdd Opens lottery creation.
+     * @param onBack Returns to the previous screen.
+     * @param onEdit Opens the selected lottery for editing.
+     */
+    private fun show(
+        onAdd: () -> Unit = {},
+        onBack: () -> Unit = {},
+        onEdit: (Lottery) -> Unit = {}
+    ) {
         val view = UpdateLotteryView(model, controller)
         composeRule.setContent {
-            view.Display(ownerId = "owner1", onAddLottery = onAdd, onBack = onBack)
+            view.Display(
+                ownerId = "owner1",
+                onAddLottery = onAdd,
+                onBack = onBack,
+                onEditLottery = onEdit
+            )
         }
         composeRule.waitForIdle()
-    }
-
-    private fun openEditForm(target: Lottery = lottery) {
-        lotteryRepo.lotteries = listOf(target)
-        show()
-        composeRule.onNodeWithContentDescription("Edit lottery for 1 campsite(s)").performClick()
     }
 
     // Checks the list screen shows its title and subtitle.
@@ -70,7 +81,7 @@ class UpdateLotteryViewTest {
     fun listScreen_showsHeader() {
         show()
         composeRule.onNodeWithText("My Lotteries").assertIsDisplayed()
-        composeRule.onNodeWithText("Open lotteries you can edit").assertIsDisplayed()
+        composeRule.onNodeWithText("View and manage your open lotteries").assertIsDisplayed()
     }
 
     // Checks the empty message appears when the owner has no lotteries.
@@ -82,15 +93,17 @@ class UpdateLotteryViewTest {
             .assertIsDisplayed()
     }
 
-    // Checks a loaded lottery card shows all its dates and winners.
+    // Checks a loaded lottery card shows its dates, winners and waitlist.
     @Test
     fun listScreen_showsLotteryCardDetails() {
         lotteryRepo.lotteries = listOf(lottery)
         show()
-        composeRule.onNodeWithText("Registration: 2026-11-20 to 2026-11-23").assertIsDisplayed()
-        composeRule.onNodeWithText("Booking: 2026-11-24 to 2026-11-25").assertIsDisplayed()
-        composeRule.onNodeWithText("Stay: 2026-12-01 to 2026-12-05").assertIsDisplayed()
+
+        composeRule.onNodeWithText("Registration: 2099-06-01 to 2099-06-10").assertIsDisplayed()
+        composeRule.onNodeWithText("Booking: 2099-06-11 to 2099-06-20").assertIsDisplayed()
+        composeRule.onNodeWithText("Stay: 2099-07-01 to 2099-07-15").assertIsDisplayed()
         composeRule.onNodeWithText("Winners: 3").assertIsDisplayed()
+        composeRule.onNodeWithText("Waitlist: 0 / 50").assertIsDisplayed()
     }
 
     // Checks the "+" and Back buttons run their callbacks.
@@ -106,59 +119,45 @@ class UpdateLotteryViewTest {
         assertTrue(added)
         assertTrue(back)
     }
-
-    // Checks the edit button opens a form pre-filled with the lottery's dates.
+    // Checks the edit button passes the selected lottery to the callback.
     @Test
-    fun editForm_isPrefilledWithLotteryDates() {
-        openEditForm()
-        composeRule.onNodeWithText("Update Lottery").assertIsDisplayed()
-        composeRule.onNodeWithText("2026-11-20").assertIsDisplayed()
-        composeRule.onNodeWithText("2026-11-23").assertIsDisplayed()
-        composeRule.onNodeWithText("2026-12-01").assertIsDisplayed()
-        composeRule.onNodeWithText("2026-12-05").assertIsDisplayed()
-        composeRule.onNodeWithText("Next").assertIsEnabled()
+    fun listScreen_editButtonTriggersCallback() {
+        lotteryRepo.lotteries = listOf(lottery)
+
+        var selectedLottery: Lottery? = null
+
+        show(onEdit = { selectedLottery = it })
+
+        composeRule.onNodeWithContentDescription(
+            "Edit lottery for 1 campsite(s)"
+        ).performClick()
+
+        composeRule.runOnIdle {
+            assertEquals(lottery, selectedLottery)
+        }
     }
 
-    // Checks Next is disabled when a required date is blank.
+    // Checks lotteries cannot be edited after registration begins.
     @Test
-    fun editForm_nextDisabledWhenDateBlank() {
-        openEditForm(lottery.copy(registrationStart = ""))
-        composeRule.onNodeWithText("Next").assertIsNotEnabled()
-    }
+    fun listScreen_registrationStarted_hidesEditButton() {
+        lotteryRepo.lotteries = listOf(
+            lottery.copy(
+                registrationStart = "2020-06-01",
+                registrationEnd = "2020-06-10",
+                bookingStart = "2020-06-11",
+                bookingEnd = "2020-06-20",
+                lotteryStart = "2020-07-01",
+                lotteryEnd = "2020-07-15"
+            )
+        )
 
-    // Checks Next opens page two and Back returns to page one.
-    @Test
-    fun editForm_nextShowsPageTwoAndBackReturns() {
-        openEditForm()
+        show()
 
-        composeRule.onNodeWithText("Next").performClick()
-        composeRule.onNodeWithText("Booking Range").assertIsDisplayed()
-        composeRule.onNodeWithText("2026-11-24").assertIsDisplayed()
-        composeRule.onNodeWithText("Save Changes").assertIsEnabled()
+        composeRule.onNodeWithContentDescription(
+            "Edit lottery for 1 campsite(s)"
+        ).assertDoesNotExist()
 
-        composeRule.onNodeWithText("Back").performClick()
-        composeRule.onNodeWithText("Registration Range").assertIsDisplayed()
-    }
-
-    // Checks the winners field strips out non-digit characters.
-    @Test
-    fun editForm_winnerFieldFiltersNonDigits() {
-        openEditForm()
-
-        composeRule.onNodeWithText("Next").performClick()
-        composeRule.onNodeWithText("Number of lottery winners").performTextReplacement("5a")
-        composeRule.onNodeWithText("5").assertIsDisplayed()
-    }
-
-    // Checks saving zero winners shows the controller's validation error.
-    @Test
-    fun editForm_zeroWinnersShowsError() {
-        openEditForm()
-
-        composeRule.onNodeWithText("Next").performClick()
-        composeRule.onNodeWithText("Number of lottery winners").performTextReplacement("0")
-        composeRule.onNodeWithText("Save Changes").performClick()
-        composeRule.onNodeWithText("Winner count must be at least 1.").assertIsDisplayed()
+        composeRule.onNodeWithText("Lottery settings locked").assertIsDisplayed()
     }
 }
 
@@ -188,10 +187,6 @@ private class MockLotteryRepository : LotteryRepository {
         if (hang) awaitCancellation()
         error?.let { throw it }
         return lotteries
-    }
-
-    override suspend fun updateLottery(lottery: Lottery) {
-        lotteries = lotteries.map { if (it.id == lottery.id) lottery else it }
     }
 }
 
