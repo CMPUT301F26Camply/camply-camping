@@ -220,3 +220,10 @@ The following external libraries, services, and documentation were referenced or
 - [Jetpack Compose Material Icons](https://developer.android.com/reference/kotlin/androidx/compose/material/icons/Icons): Material icons used for common interface actions, navigation, ratings, and warnings.
 - [Camping Icon](https://www.flaticon.com/free-icon/camping_1054092): Camping illustration (`camp.png`) from Flaticon, used on the user registration screen.
 - [Map Icon](https://www.flaticon.com/free-icon/map_3867773): Map illustration (`map.png`) from Flaticon, used on the user registration screen.
+
+### UML Class Diagram
+
+- [PlantUML Class Diagrams](https://plantuml.com/class-diagram): Reference for class, interface, enum, and relationship syntax used to build the Camply class diagram.
+- [PlantUML Skinparam](https://plantuml.com/skinparam): Reference for diagram styling, including colours, fonts, stereotypes, and package header formatting.
+- [PlantUML Preprocessing](https://plantuml.com/preprocessing): Reference for layout hints and directives used to arrange classes and relationships.
+- [Graphviz](https://graphviz.org): Layout engine used by PlantUML to position classes and route relationship arrows.
