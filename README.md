@@ -111,6 +111,20 @@ This section documents the use of generative AI tools during the development of 
 - **Purpose:** Used ChatGPT to assist with configuring Firebase security rules, resolving access control issues, and developing Firebase Admin SDK scripts for assigning custom authentication claims while preserving existing claims.
 - **Extent of Use:** Substantive assistance with reviewing, generating, and refining Firestore security rules and Firebase Admin SDK scripts. Suggested configurations were reviewed and adapted to the application's requirements before being applied to the project's Firebase environment.
 
+**Contributor:** Laviza Nofal (`no-viza`)  
+**AI Provider:** Figma  
+**Tool:** Figma AI Agent  
+**Date Used:** November 2026 
+#### UI Mockups and StoryBoard
+
+- **Prompts and References:** "Can you change this QR code screen so that the QR code does not reference anything real"
+- **Purpose:** Used Figma's integrated agent to assist with updating UI mockups and storyboards to that the screens stay consistent.
+- 
+- **Prompts and References:** "Can you change this pointer icon so that it is a little smaller so that it does not cover the thing its pointing at?"
+- **Purpose:** Used Figma's integrated agent to assist with updating UI mockups and storyboards to that the screens stay consistent.
+</details>
+
+
 </details>
 
 <details>
