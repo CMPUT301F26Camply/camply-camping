@@ -3,7 +3,6 @@ package com.example.camply.reservations.model
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.example.camply.campsite.model.DateRange
 
 /**
  * Stores the state of the campsite reservation booking screen
@@ -69,9 +68,4 @@ class ReservationBookingModel {
         datesValid = false
         reservationConfirmed = false
     }
-    /** Confirmed stays at the campsite being booked, or null until they have loaded. */
-    var bookedRanges by mutableStateOf<List<DateRange>?>(null)
-
-    /** True when the booked dates could not be loaded. */
-    var bookedRangesFailed by mutableStateOf(false)
 }

@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -144,8 +143,6 @@ import com.example.camply.notification.model.NotificationPreferenceModel
 import com.example.camply.notification.repository.FirestoreNotificationPreferenceRepository
 import com.example.camply.notification.view.NotificationPreferenceView
 import com.example.camply.campsite.view.QRcodeScannerView
-import com.example.camply.lottery.model.LotteryStatus
-import com.example.camply.shared.view.SecondaryButton
 
 /**
  * Displays the Camply application and manages its startup screens
@@ -613,28 +610,7 @@ fun CamplyApp() {
                                         campsiteId = openId,
                                         onBack = { selectedCampsiteId = null },
                                         extraContent = { campsite ->
-                                            if (currentUser.getRole() == "entrant") {
-                                                // Tell the entrant if this campsite is part of a multiple campsite lottery.
-                                                val multiCampsiteLotteries by produceState(emptyList<Lottery>(), campsite.id) {
-                                                    value = try {
-                                                        lotteryRepository.getLotteries().filter {
-                                                            campsite.id in it.campsiteIds &&
-                                                                    it.campsiteIds.size > 1 &&
-                                                                    it.status == LotteryStatus.OPEN
-                                                        }
-                                                    } catch (e: kotlin.coroutines.cancellation.CancellationException) {
-                                                        throw e
-                                                    } catch (e: Exception) {
-                                                        emptyList()
-                                                    }
-                                                }
-                                                multiCampsiteLotteries.forEach { lottery ->
-                                                    Text(
-                                                        "Part of a lottery with ${lottery.campsiteIds.size} campsites. " +
-                                                                "If you win, you choose which one to book."
-                                                    )
-                                                }
-
+                                            if (isEntrant) {
                                                 val lotteryModel = remember(campsite.id, currentUser.getUid()) {
                                                     CampsiteLotteryModel(waitingListRepository, campsite.id, currentUser.getUid())
                                                 }
@@ -730,35 +706,21 @@ fun CamplyApp() {
                                         }
                                     }
                                 } else {
-                                    val leaveBooking = {
+                                    BackHandler {
                                         reservationBookingController.resetBooking()
                                         lotteryBookingController.clearBooking()
                                     }
-                                    BackHandler { leaveBooking() }
 
-                                    LaunchedEffect(campsite.id) {
-                                        reservationBookingController.loadBookedRanges(campsite.id)
-                                    }
-                                    val bookedRanges = reservationBookingModel.bookedRanges
-                                    if (reservationBookingModel.bookedRangesFailed) {
-                                        Column {
-                                            Text("Could not load the booked dates for this campsite. Check your connection and try again.")
-                                            Button(onClick = {
-                                                scope.launch { reservationBookingController.loadBookedRanges(campsite.id) }
-                                            }) { Text("Try again") }
-                                            SecondaryButton("Back", leaveBooking)
+                                    reservationBookingView.Display(
+                                        campsite = campsite,
+                                        entrantId = currentUser.getUid(),
+                                        lotteryId = lotteryBookingModel.lotteryId ?: "",
+                                        lotteryStayDates = lotteryBookingModel.stayDates,
+                                        onBack = {
+                                            reservationBookingController.resetBooking()
+                                            lotteryBookingController.clearBooking()
                                         }
-                                    } else if (bookedRanges == null) {
-                                        Text("Loading booked dates...")
-                                    } else {
-                                        reservationBookingView.Display(
-                                            campsite = campsite,
-                                            entrantId = currentUser.getUid(),
-                                            lotteryId = lotteryBookingModel.lotteryId ?: "",
-                                            lotteryStayDates = lotteryBookingModel.stayDates,
-                                            onBack = leaveBooking
-                                        )
-                                    }
+                                    )
                                 }
                             }
 

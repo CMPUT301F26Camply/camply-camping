@@ -42,6 +42,7 @@ import com.example.camply.reservations.model.Reservation
 import com.example.camply.reservations.model.ReservationBookingModel
 import com.example.camply.shared.view.CamplyCalendar
 import com.example.camply.shared.view.CamplyScreen
+import com.example.camply.shared.view.CenteredMessage
 import com.example.camply.shared.view.ErrorMessage
 import com.example.camply.shared.view.OrangeCard
 import com.example.camply.shared.view.PrimaryButton
@@ -135,64 +136,69 @@ class ReservationBookingView(
         BackHandler(enabled = checking || saving) { }
 
         CamplyScreen(title = "Book Campsite") {
-            Column(
-                modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                BookingCampsiteSection(campsite, allowedDates)
-                BookingDatesSection(
-                    dates = selectedDates,
-                    enabled = !busy && !confirmed && allowedDates != null,
-                    checking = checking,
-                    datesValid = validSelection,
-                    errorMessage = if (initialized) model.errorMessage else null,
-                    onSelectDates = { showCalendar = true }
-                )
-                BookingPoliciesSection(
-                    campsite = campsite,
-                    acknowledged = rulesAcknowledged,
-                    enabled = !busy && !confirmed,
-                    onAcknowledged = { rulesAcknowledged = it }
-                )
-            }
-
             if (confirmed) {
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    "Reservation confirmed! You can view it in My Reservations.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.testTag("booking_confirmed_message")
+                CenteredMessage(
+                    text = "Reservation confirmed! You can view it in My Reservations.",
+                    actionLabel = "Back",
+                    onAction = onBack
                 )
-            }
+            } else {
+                Text(
+                    "Choose your stay and review the campsite policies before confirming.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(16.dp))
 
-            Spacer(Modifier.height(12.dp))
-            PrimaryButton(
-                text = "Confirm Reservation",
-                enabled = canConfirm,
-                modifier = Modifier.testTag("booking_confirm_button"),
-                onClick = {
-                    if (canConfirm && !saving) {
-                        val reservation = Reservation(
-                            entrantId = entrantId,
-                            campsiteId = campsite.id,
-                            lotteryId = lotteryId,
-                            dates = selectedDates,
-                            rulesAcknowledged = rulesAcknowledged
-                        )
-                        saving = true
-                        scope.launch {
-                            try {
-                                controller.confirmReservation(campsite, reservation)
-                            } finally {
-                                saving = false
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    BookingCampsiteSection(campsite, allowedDates)
+                    BookingDatesSection(
+                        dates = selectedDates,
+                        enabled = !busy && allowedDates != null,
+                        checking = checking,
+                        datesValid = validSelection,
+                        errorMessage = if (initialized) model.errorMessage else null,
+                        onSelectDates = { showCalendar = true }
+                    )
+                    BookingPoliciesSection(
+                        campsite = campsite,
+                        acknowledged = rulesAcknowledged,
+                        enabled = !busy,
+                        onAcknowledged = { rulesAcknowledged = it }
+                    )
+                }
+
+                Spacer(Modifier.height(12.dp))
+                PrimaryButton(
+                    text = "Confirm Reservation",
+                    enabled = canConfirm,
+                    modifier = Modifier.testTag("booking_confirm_button"),
+                    onClick = {
+                        if (canConfirm && !saving) {
+                            val reservation = Reservation(
+                                entrantId = entrantId,
+                                campsiteId = campsite.id,
+                                lotteryId = lotteryId,
+                                dates = selectedDates,
+                                rulesAcknowledged = rulesAcknowledged
+                            )
+                            saving = true
+                            scope.launch {
+                                try {
+                                    controller.confirmReservation(campsite, reservation)
+                                } finally {
+                                    saving = false
+                                }
                             }
                         }
                     }
-                }
-            )
-            Spacer(Modifier.height(8.dp))
-            SecondaryButton("Back", onClick = onBack, enabled = !busy)
+                )
+                Spacer(Modifier.height(8.dp))
+                SecondaryButton("Back", onClick = onBack, enabled = !busy)
+            }
         }
 
         if (showCalendar && allowedDates != null && !confirmed) {
