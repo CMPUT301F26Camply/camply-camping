@@ -144,6 +144,7 @@ import com.example.camply.notification.model.NotificationPreferenceModel
 import com.example.camply.notification.repository.FirestoreNotificationPreferenceRepository
 import com.example.camply.notification.view.NotificationPreferenceView
 import com.example.camply.campsite.view.QRcodeScannerView
+import com.example.camply.lottery.model.LotteryStatus
 import com.example.camply.shared.view.SecondaryButton
 
 /**
@@ -612,7 +613,28 @@ fun CamplyApp() {
                                         campsiteId = openId,
                                         onBack = { selectedCampsiteId = null },
                                         extraContent = { campsite ->
-                                            if (isEntrant) {
+                                            if (currentUser.getRole() == "entrant") {
+                                                // Tell the entrant if this campsite is part of a multiple campsite lottery.
+                                                val multiCampsiteLotteries by produceState(emptyList<Lottery>(), campsite.id) {
+                                                    value = try {
+                                                        lotteryRepository.getLotteries().filter {
+                                                            campsite.id in it.campsiteIds &&
+                                                                    it.campsiteIds.size > 1 &&
+                                                                    it.status == LotteryStatus.OPEN
+                                                        }
+                                                    } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                                                        throw e
+                                                    } catch (e: Exception) {
+                                                        emptyList()
+                                                    }
+                                                }
+                                                multiCampsiteLotteries.forEach { lottery ->
+                                                    Text(
+                                                        "Part of a lottery with ${lottery.campsiteIds.size} campsites. " +
+                                                                "If you win, you choose which one to book."
+                                                    )
+                                                }
+
                                                 val lotteryModel = remember(campsite.id, currentUser.getUid()) {
                                                     CampsiteLotteryModel(waitingListRepository, campsite.id, currentUser.getUid())
                                                 }
@@ -734,7 +756,6 @@ fun CamplyApp() {
                                             entrantId = currentUser.getUid(),
                                             lotteryId = lotteryBookingModel.lotteryId ?: "",
                                             lotteryStayDates = lotteryBookingModel.stayDates,
-                                            bookedRanges = bookedRanges,
                                             onBack = leaveBooking
                                         )
                                     }
