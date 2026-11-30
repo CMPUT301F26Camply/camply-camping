@@ -29,9 +29,9 @@ This section documents the use of generative AI tools during the development of 
 <details>
 <summary><strong>Project Part 4</strong></summary>
 
-**Contributor:** Yifan Zhou (`whiteonion157`)
-**AI Provider:** SpaceX
-**Tool:** Cursor (Grok 4.7)
+**Contributor:** Yifan Zhou (`whiteonion157`)   
+**AI Provider:** SpaceX   
+**Tool:** Cursor (Grok 4.7)   
 **Date Used:** November, 2026
 
 #### Admin Panel View (for US 03.04.01 and  US 03.05.01)
