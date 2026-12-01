@@ -156,6 +156,21 @@ This section documents the use of generative AI tools during the development of 
 - **Purpose:** Used Claude to get help implementing UI screens for US 01.01.01 - 01.01.05
 - **Extent of Use:** Moderate assistance with following a step by step guide to implement the UI
 
+**Contributor:** Khoi Nguyen (`Khoi-Nguyen-Xuan`)
+**AI Provider:** Anthropic
+**Tool:** Claude Code (Claude Opus)
+**Date Used:** November 2026
+
+#### Owner Sent Notifications (US 02.10.02)
+- **Prompt:** "Look at how my teammate stores notifications and walk me through the flow I should follow so an owner can see the notifications they have sent and who received them."
+- **Purpose:** Used to review a teammate's shared notification model, repository, and service, explain how sent notifications could be grouped by event and linked to recipients, and guide the order of implementation in small MVC increments.
+- **Extent of Use:** After the flow was agreed, it assisted with grouping sent notifications, the recipient name lookup, the model and controller, and the notification list and details screens, plus unit and UI tests. Any generated code was carefully reviewed, tested on the emulator against existing data, and adjusted before committing.
+
+#### Active Reservations (US 01.06.01)
+- **Prompt:** "Check how reservations and campsites are stored, and guide me on the flow for showing an entrant their active reservations with the campsite details and dates."
+- **Purpose:** Used to review the existing reservation and campsite data, explain how to decide whether a reservation is still active, and guide the plan for the list and details screens.
+- **Extent of Use:** Assisted with the active reservation check, loading reservations with their campsites, the model and controller, and the reservations list and details screens, plus unit and UI tests. Any generated code was reviewed, tested on the emulator, and connected to the app's navigation.
+- 
 </details>
 
 <details>
