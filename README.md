@@ -55,6 +55,21 @@ This section documents the use of generative AI tools during the development of 
 - **Purpose:** Used OpenAI Codex in November 2026 to support owner reservation filtering and rejection, two-way reservation messaging, and read-only admin message logs.
 - **Extent of Use:** Assisted with Kotlin controllers, models, repositories, and Compose views, Firestore rules for message access, and unit and UI tests. The cancelled-reservation story reused the reservation category filters, with dedicated UI coverage.
 
+**Contributor:** Khoi Nguyen (`Khoi-Nguyen-Xuan`)
+**AI Provider:** Anthropic
+**Tool:** Claude Code (Claude Opus)
+**Date Used:** November 2026
+
+#### Owner Waitlist (US 02.09.01)
+- **Prompt:** "Look at what my teammates have already built for lotteries and campsites, and walk me through the flow I should follow to build the owner waitlist screen."
+- **Purpose:** Used to review the existing code and teammates' work, explain how the lottery and campsite data fit together, and guide the order of implementation in small MVC increments.
+- **Extent of Use:** After the flow was agreed, it assisted with the waitlist model, repository, controller, and Compose screen. Any generated code was carefully reviewed, tested on the emulator against existing data, and adjusted before committing.
+
+####  Admin Rating Removal (US 03.09.01)
+- **Prompt:**  "Check how my teammate stores ratings and the rating summary, and guide me on the flow for letting an admin remove a rating while keeping the average correct."
+- **Purpose:** Used to review a teammate's ratings implementation, explain how ratings, the rating summary, and the campsite average relate, and guide the plan for removal.
+- **Extent of Use:** Assisted with the Firestore transaction for removing a rating and updating the average, the model, controller, and Compose view with a confirmation dialog. 
+
 **Contributor:** Filip Kosmajac (`fkosmajac`)  
 **AI Provider:** OpenAI  
 **Tool:** ChatGPT (GPT-6 and GPT-6.2)  
